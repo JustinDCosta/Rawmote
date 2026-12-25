@@ -30,6 +30,7 @@ from .store import Store
 
 SESSION_DAYS = 60
 CHALLENGE_SECONDS = 180
+WIDGET_KEY_WAITS = 60  # minutes, to be used for the first time
 CODE_ALPHABET = "ABCDEFGHJKMNPQRSTVWXYZ23456789"  # no 0/O, 1/I/L, U
 ALGORITHMS = [COSEAlgorithmIdentifier.ECDSA_SHA_256, COSEAlgorithmIdentifier.RSASSA_PKCS1_v1_5_SHA_256]
 
@@ -113,6 +114,22 @@ class Auth:
 
     def drop_keys(self, kind: str, label: str | None = None) -> None:
         self.store.run("DELETE FROM keys WHERE kind = ? AND label = coalesce(?, label)", kind, label)
+
+    # The widget on a phone's home screen has a key of its own, which goes when the phone goes.
+
+    def new_widget_key(self, session: dict[str, Any]) -> str:
+        return self.new_key("widget", session["token_hash"], minutes=WIDGET_KEY_WAITS)
+
+    def widget(self, key: str) -> bool:
+        """Whether a key belongs to a widget. The first time it is used, it takes the place of the one before."""
+        row = self.key(key, "widget")
+        if row and row["expires_at"]:
+            self.store.run("DELETE FROM keys WHERE kind = 'widget' AND label = ? AND id != ?", row["label"], row["id"])
+            self.store.update("keys", row["id"], expires_at=None)
+        return bool(row)
+
+    def has_widget(self, session: dict[str, Any]) -> bool:
+        return any(key["label"] == session["token_hash"] and key["used_at"] for key in self.keys("widget"))
 
     # Challenges -------------------------------------------------------------
 
@@ -210,6 +227,9 @@ class Auth:
     def remove_passkey(self, passkey_id: str) -> None:
         if len(self.passkeys()) < 2:
             raise AuthError("This is the only phone that can sign in. Add another one first.")
+        self.store.run(
+            "DELETE FROM keys WHERE kind = 'widget' AND label IN (SELECT token_hash FROM sessions WHERE passkey_id = ?)", passkey_id
+        )
         self.store.run("DELETE FROM passkeys WHERE id = ?", passkey_id)
 
     def _user_id(self) -> bytes:
@@ -240,4 +260,5 @@ class Auth:
         return row
 
     def close_session(self, token: str) -> None:
+        self.drop_keys("widget", digest(token))
         self.store.run("DELETE FROM sessions WHERE token_hash = ?", digest(token))

@@ -99,7 +99,7 @@ export function Remote({ state, errand }: { state: Snapshot; errand: string }) {
   )
 }
 
-const STATES = { on: 'On', locked: 'Locked', signin: 'Signed out', asleep: 'Asleep', off: 'Off', lost: 'Not connected' }
+export const STATES = { on: 'On', locked: 'Locked', signin: 'Signed out', asleep: 'Asleep', off: 'Off', lost: 'Not connected' }
 const LEAVING = { sleep: 'Going to sleep', shutdown: 'Shutting down', restart: 'Restarting' }
 
 function describe({ state, since, job, watch }: Computer, now: number): string {

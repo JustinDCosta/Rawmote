@@ -31,8 +31,10 @@ Rawmote itself is under the MIT licence. It uses the work of others, under their
 | [tuya-device-sharing-sdk](https://github.com/tuya/tuya-device-sharing-sdk) | MIT | Fetching the key of the plug |
 | [pywebpush](https://github.com/web-push-libs/pywebpush) | MPL 2.0 | Notifications |
 | [Pillow](https://python-pillow.org) | MIT-CMU | Screenshots |
-| [cryptography](https://cryptography.io) | Apache 2.0 or BSD 3-Clause | Certificates |
+| [cryptography](https://cryptography.io) | Apache 2.0 or BSD 3-Clause | Certificates and signatures |
 | [Segno](https://github.com/heuer/segno) | BSD | QR codes |
 | [Tesseract](https://github.com/tesseract-ocr/tesseract) | Apache 2.0 | Reading text on screenshots |
+
+Only the build itself uses the stub library of the [Android SDK](https://developer.android.com/studio/terms) (Android SDK licence) and [D8](https://r8.googlesource.com/r8) (BSD 3-Clause), which turns Java into what Android runs. Neither becomes part of Rawmote.
 
 The way to sign in with a QR code from the Smart Life app was worked out by the Tuya integration of [Home Assistant](https://github.com/home-assistant/core) (Apache 2.0).

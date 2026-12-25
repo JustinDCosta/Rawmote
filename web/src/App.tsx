@@ -11,6 +11,7 @@ import { AddService, NewService, ScreenReading, ServiceSettings } from './pages/
 import { Settings } from './pages/Settings'
 import { GoogleHome, VoiceControl } from './pages/VoiceControl'
 import { Welcome } from './pages/Welcome'
+import { Widget } from './pages/Widget'
 import { useRoute } from './route'
 import { Messages, Spinner } from './ui'
 
@@ -40,6 +41,7 @@ function SignedIn({ route }: { route: string[] }) {
     else if (kind === 'reading') content = <ScreenReading services={state.services} />
     else if (kind === 'voice' && id === 'google') content = <GoogleHome computers={state.computers} />
     else if (kind === 'voice') content = <VoiceControl state={state} />
+    else if (kind === 'widget') content = <Widget state={state} missing={id === 'missing'} />
     else if (kind === 'plug' && !id) content = <AddPlug />
     else if (kind === 'plug' && plug) content = <PlugSettings plug={plug} />
     else content = <Settings state={state} />

@@ -32,6 +32,8 @@ Google Home ── Funnel ─ 127.0.0.1:8422 ┘ (optional)
 - `:8421` is for computers in the home network. It speaks TLS with a certificate the server made itself. The install command contains the fingerprint of the key, so the first contact is protected too.
 - `127.0.0.1:8422` is a separate small web app for Google Home. It is the only part that is ever open to the internet, and it does not exist unless a public address is configured.
 
+**The widget** (`widget/`) is an optional app for the home screen of an Android phone.
+
 **The app** (`web/`) shows a snapshot of everything, which the server pushes over a WebSocket after each change. It holds no state of its own that could disagree with the server.
 
 It follows the conventions of Apple's own apps: grouped lists, the type sizes of iOS, one tint colour, a question only before something that cannot be undone. The laptop on the main screen is the status display, so nothing else has to repeat it. Apple allows its typeface San Francisco on its own platforms only. An iPhone or a Mac shows it anyway, because it is the system's typeface there. Everything else gets Inter, set in the same sizes and spacing.
@@ -83,6 +85,15 @@ Some laptops have no classic sleep (S3) any more but only Modern Standby, from w
 **Following the plug.** Smart Life plugs work in Google Home already. If a computer follows its plug, Rawmote reads the state of the plug every five seconds. When it changes and Rawmote did not change it, the computer is woken or shut down. This needs no account, no public address and no code that knows about Google, and it works with everything else that can switch the plug. The price is the order: the plug goes off first, so the computer needs a battery. Somebody who only wanted to stop charging sees a countdown of 30 seconds on the computer and can stop it.
 
 **Google Home.** The second way is a cloud-to-cloud integration. Google sends commands to the server, which starts the same steps as the buttons in the app. Google expects an answer within seconds, but waking a computer takes longer. Rawmote therefore answers once the work has started and sends a notification if it fails later. Linking uses OAuth as Google requires it. The page that allows the link asks for a one-time code instead of a fingerprint, because passkeys belong to the address of the app and the page has another one.
+
+## The widget
+
+Browsers on Android cannot put a widget on the home screen, so this one is a small app of its own (`widget/`). It has no libraries, and the build needs four of Android's own tools instead of Gradle.
+
+- **The server signs it.** Android installs nothing without a signature and only accepts updates with the same one. A key in the repository would be a key everybody has. So the build leaves the app unsigned, and each server signs it with a key that it made on its first start (`server/rawmote/apk.py`).
+- **It is told what to show in finished words.** Nobody updates the widget along with the server. It therefore uses two routes of its own that stay the same when the app changes: one says what to show and when to look again, the other takes taps.
+- **It has its own key**, which only opens these two routes. A new key replaces the old one when it is used for the first time, so connecting again and then changing one's mind breaks nothing.
+- **It can be out of date.** Android lets a widget look every 15 minutes at most. That is why a tap says what should happen and never just "the other way round", and why the server and not the widget refuses to cut the power of a running computer without a battery.
 
 ## Watching a job
 

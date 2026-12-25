@@ -49,6 +49,7 @@ class Settings:
     data_dir: Path
     web_dir: Path
     laptop_dir: Path
+    widget: Path = Path("../widget/rawmote.apk")
     web_bind: tuple[str, int] = ("127.0.0.1", 8420)
     link_bind: tuple[str, int] = ("0.0.0.0", 8421)
     link_address: str = field(default_factory=lan_address)
@@ -76,6 +77,7 @@ class Settings:
             data_dir=Path(env("RAWMOTE_DATA", "./data")),
             web_dir=Path(env("RAWMOTE_WEB", "../web/dist")),
             laptop_dir=Path(env("RAWMOTE_LAPTOP", "../laptop/dist")),
+            widget=Path(env("RAWMOTE_WIDGET", "../widget/rawmote.apk")),
             web_bind=_bind(env("RAWMOTE_WEB_BIND", "127.0.0.1:8420")),
             link_bind=_bind(env("RAWMOTE_LINK_BIND", "0.0.0.0:8421")),
             link_address=address,

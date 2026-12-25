@@ -123,7 +123,7 @@ export function GoogleHome({ computers }: { computers: Computer[] }) {
           <li>Copy these values into the fields with the same names. Leave everything else as it is, and save.</li>
         </ol>
         <Row kind="action" title="Open the Console" icon="open" to="https://console.home.google.com/projects" />
-        <a className="row action" href="/icon-144.png" download="rawmote.png">Save the Icon</a>
+        <Row kind="action" title="Save the Icon" icon="save" to="/icon-144.png" download="rawmote.png" />
         <CopyRow title="OAuth Client ID" text={home.clientId} />
         <CopyRow title="Client Secret" text={home.clientSecret} secret />
         <CopyRow title="Authorization URL" text={home.authorizeUrl} />

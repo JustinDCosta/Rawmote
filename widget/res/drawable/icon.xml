@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- icon_image is the icon of the web app. The build copies it here. -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/icon_ground" />
+    <foreground>
+        <inset android:drawable="@drawable/icon_image" android:inset="16.7%" />
+    </foreground>
+</adaptive-icon>

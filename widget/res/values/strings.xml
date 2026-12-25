@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app">Rawmote Widget</string>
+    <string name="widget">Rawmote</string>
+    <string name="about">Shows how your computer is, and turns it on and off.</string>
+    <string name="sample_name">Laptop</string>
+    <string name="sample_text">On, 84 %</string>
+
+    <string name="heard">Checked %s</string>
+    <string name="unconnected">Tap to connect</string>
+    <string name="waiting">Asking your server</string>
+    <string name="no_computer">Add a computer in the app</string>
+
+    <string name="turn_on">Turn on %s</string>
+    <string name="turn_off">Turn off %s</string>
+    <string name="sleep_it">Put %s to sleep</string>
+    <string name="lock_it">Lock %s</string>
+    <string name="unlock_it">Unlock %s with your fingerprint</string>
+    <string name="plug_on">Turn on the plug of %s</string>
+    <string name="plug_off">Turn off the plug of %s</string>
+
+    <string name="turning_on">Turning on…</string>
+    <string name="going_to_sleep">Going to sleep…</string>
+    <string name="shutting_down">Shutting down…</string>
+    <string name="restarting">Restarting…</string>
+    <string name="locking">Locking…</string>
+    <string name="plug_goes_on">Plug goes on…</string>
+    <string name="plug_goes_off">Plug goes off…</string>
+
+    <string name="sleep">Sleep</string>
+    <string name="shut_down">Shut Down</string>
+    <string name="restart">Restart</string>
+    <string name="cancel">Cancel</string>
+    <string name="locked_title">%s is locked</string>
+    <string name="locked_text">Unsaved work on it will be lost.</string>
+
+    <string name="start_text">Open Rawmote, go to Settings, then Widget, and tap Connect.</string>
+    <string name="connect">Connect</string>
+    <string name="connect_text">The widget will show and control the computers of the Rawmote at %s.</string>
+    <string name="connecting">Connecting…</string>
+    <string name="again">Try Again</string>
+    <string name="add">Add to Home Screen</string>
+    <string name="add_text">Connected. If the button does nothing, hold an empty spot on the home screen, open the widgets there and look for Rawmote.</string>
+    <string name="connected_text">The widget is on your home screen and connected with %s.</string>
+</resources>

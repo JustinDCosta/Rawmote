@@ -1,11 +1,9 @@
 import { useEffect, useState } from 'react'
 import { useLook, THEMES } from '../look'
 import { notificationState, turnOffNotifications, turnOnNotifications } from '../notifications'
-import type { Computer, Snapshot } from '../types'
+import type { Snapshot } from '../types'
 import { Group, Page, Row, Switch, useAction } from '../ui'
-import { reading } from './Remote'
-
-const SHORT: Record<Computer['state'], string> = { on: 'On', locked: 'Locked', signin: 'Signed out', asleep: 'Asleep', off: 'Off', lost: 'Not connected' }
+import { reading, STATES } from './Remote'
 
 export function Settings({ state: { computers, plugs, services, version } }: { state: Snapshot }) {
   const { theme } = useLook()
@@ -13,7 +11,7 @@ export function Settings({ state: { computers, plugs, services, version } }: { s
     <Page title="Settings">
       <Group title="Devices">
         {computers.map((computer) => (
-          <Row key={computer.id} icon="laptop" colour="#8e8e93" title={computer.name} value={SHORT[computer.state]} to={`#/settings/computer/${computer.id}`} />
+          <Row key={computer.id} icon="laptop" colour="#8e8e93" title={computer.name} value={STATES[computer.state]} to={`#/settings/computer/${computer.id}`} />
         ))}
         {plugs.map((plug) => (
           <Row key={plug.id} icon="plug" colour="#ff9500" title={plug.name} value={reading(plug)} to={`#/settings/plug/${plug.id}`} />
@@ -28,6 +26,7 @@ export function Settings({ state: { computers, plugs, services, version } }: { s
       </Group>
       <Group title="This Phone">
         <Row icon="contrast" colour="light-dark(#1c1c1e, #636366)" title="Appearance" value={THEMES.find(([name]) => name === theme)?.[1]} to="#/settings/appearance" />
+        <Row icon="widget" colour="#30b0c7" title="Widget" to="#/settings/widget" />
         <Notifications />
       </Group>
       <p className="quiet version">Rawmote {version}</p>
