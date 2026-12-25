@@ -123,7 +123,7 @@ def quick(monkeypatch: pytest.MonkeyPatch) -> None:
             "BEFORE_CUTTING": 0.1,
             "BEFORE_CUTTING_BARE": 0.4,
         },
-        Watches: {"SECOND_LOOK": 0.05, "GRACE": 0.3},
+        Watches: {"SECOND_LOOK": 0.05, "GRACE": 0.3, "CONNECTING": 0.2},
         Plugs: {"SETTLES": 0},
     }.items():
         for name, value in values.items():

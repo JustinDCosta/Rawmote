@@ -33,6 +33,7 @@ class Watches:
     SECOND_LOOK = 60  # one glance can be wrong, and a wrong one loses work
     GRACE = 120
     GONE_LIMIT = 3
+    CONNECTING = 30  # after a restart, until the computers are there again
 
     def __init__(
         self,
@@ -91,9 +92,11 @@ class Watches:
     def resume(self) -> None:
         """Pick up unfinished watches after a restart."""
         self._tidy()
+        soonest = time.time() + self.CONNECTING
         for row in self.store.all("SELECT * FROM watches WHERE ended_at IS NULL"):
-            if row["status"] != "watching":
-                self.store.update("watches", row["id"], status="watching", down_at=None, next_check_at=time.time())
+            # Whatever it was in the middle of, it starts that again with a look.
+            planned = row["next_check_at"] if row["status"] == "watching" else None
+            self.store.update("watches", row["id"], status="watching", down_at=None, next_check_at=max(planned or 0, soonest))
             self._launch(row["id"])
 
     async def stop(self, watch_id: str, outcome: str) -> None:
