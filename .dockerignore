@@ -1,0 +1,15 @@
+.git
+.github
+.env
+data
+docs
+**/node_modules
+**/dist
+**/build
+**/bin
+**/obj
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
+server/tests
+laptop/agent.tests

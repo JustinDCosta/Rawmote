@@ -12,6 +12,7 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+# The jobs run in the images the Dockerfile uses, so what passes here also works there.
 jobs:
   server:
     runs-on: ubuntu-latest
@@ -48,11 +49,9 @@ jobs:
       - run: npm test
       - run: npm run build
 
-  # The part for the Windows sign-in screen
-  unlock:
+  # Also compiles the part for the Windows sign-in screen.
+  image:
     runs-on: ubuntu-latest
-    container: debian:trixie-slim
     steps:
       - uses: actions/checkout@v7
-      - run: apt-get update && apt-get install -y --no-install-recommends g++-mingw-w64-x86-64-win32 make
-      - run: make -C laptop/unlock
+      - run: docker build .
