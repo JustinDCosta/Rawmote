@@ -57,6 +57,31 @@ async def test_finished_twice_means_sleep_then_plug_off(rawmote, computer, plugg
     assert rawmote.notes[1]["body"] == "Workbench is asleep and the plug is off."
 
 
+async def test_turning_it_on_again_calls_off_the_plug(rawmote, computer, plugged, plug, judge):
+    plug.on = True
+    judge(FINISHED)
+    await computer.connect()
+    watch_id = await begin(rawmote, computer)
+    await eventually(lambda: rawmote.power.jobs.get(computer.id, {}).get("step") == "plug")
+    up = rawmote.power.start(computer.id, rawmote.power.up(computer.id))
+    await eventually(lambda: rawmote.watches.get(watch_id)["ended_at"])
+    await asyncio.sleep(rawmote.power.BEFORE_CUTTING_BARE + 0.1)
+    assert plug.on, "the old countdown must not cut the power of a computer that is starting"
+    await computer.connect()
+    assert await up
+
+
+async def test_a_plug_kept_on_is_not_reported_as_off(rawmote, computer, plugged, plug, judge):
+    plug.on = True
+    judge(FINISHED)
+    await computer.connect()
+    watch_id = await begin(rawmote, computer)
+    await eventually(lambda: rawmote.power.jobs.get(computer.id, {}).get("step") == "plug")
+    await rawmote.plugs.switch(plugged, True, by="hand")
+    await eventually(lambda: rawmote.watches.get(watch_id)["ended_at"])
+    assert rawmote.notes[-1]["body"] == "Workbench is asleep."
+
+
 async def test_one_glance_is_not_enough(rawmote, computer, judge):
     judge(FINISHED, WORKING)
     await computer.connect()

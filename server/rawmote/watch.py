@@ -237,9 +237,13 @@ class Watches:
         await asyncio.sleep(max(0, down_at - time.time()))
         self._set(watch_id, status="powering_down", down_at=None)
         # Its own task, so that ending the watch does not interrupt the power sequence.
-        work = asyncio.ensure_future(self.power.down(computer_id, watch["then_do"], cut_plug=bool(watch["cut_plug"])))
-        if await asyncio.shield(work):
-            plug = " and the plug is off" if watch["cut_plug"] else ""
+        work = self.power.start(computer_id, self.power.down(computer_id, watch["then_do"], cut_plug=bool(watch["cut_plug"])))
+        await asyncio.wait({work})
+        if work.cancelled():
+            await self.stop(watch_id, f"Finished: {verdict.seen}. Turned on again right after")
+        elif work.result():
+            plug_id = self.computers.get(computer_id)["plug_id"]
+            plug = " and the plug is off" if watch["cut_plug"] and plug_id and self.power.plugs.known_off(plug_id) else ""
             await self.push.send("All done", f"{name} {GONE[watch['then_do']]}{plug}.", tag=watch_id, quiet=True)
             await self.stop(watch_id, f"Finished: {verdict.seen}")
         else:

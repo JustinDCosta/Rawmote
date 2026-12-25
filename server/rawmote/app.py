@@ -78,6 +78,12 @@ class Rawmote:
         """A one-time link that lets a new phone register its fingerprint."""
         return f"{self.settings.origin}/#/join/{self.auth.new_code('phone', minutes)}"
 
+    def _plug_pause(self) -> float:
+        """Seconds between two looks at the plugs. A countdown has to notice the button on the plug in time."""
+        if self.power.counting_down:
+            return 3
+        return 10 if self.live.someone_is_looking else 60
+
     async def _tell_it_is_up(self, computer: dict[str, Any]) -> None:
         if self.live.someone_is_looking:
             return
@@ -91,7 +97,7 @@ class Rawmote:
         if not self.auth.passkeys():
             log.info("No phone is registered yet. Open this link on yours: %s", self.join_link(minutes=60))
         self.watches.resume()
-        self.background(self.plugs.poll(lambda: self.live.someone_is_looking))
+        self.background(self.plugs.poll(self._plug_pause))
         shared: dict[str, Any] = {"log_config": None, "access_log": False, "ws_ping_interval": 10, "ws_ping_timeout": 10}
         phone_side = uvicorn.Server(
             uvicorn.Config(web.build(self), *self.settings.web_bind, proxy_headers=True, forwarded_allow_ips="127.0.0.1", **shared)

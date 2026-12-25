@@ -325,8 +325,9 @@ def build(rawmote: Rawmote) -> FastAPI:
 
     @app.post("/api/plugs/{plug_id}", dependencies=signed_in)
     async def switch_plug(plug_id: str, body: Switch) -> None:
-        await plugs.switch(plug_id, body.on)
-        store.log("plug", f"{plugs.get(plug_id)['name']} switched {'on' if body.on else 'off'}")
+        kept = body.on and power.counting_down and not plugs.known_off(plug_id)
+        await plugs.switch(plug_id, body.on, by="hand")
+        store.log("plug", f"{plugs.get(plug_id)['name']} {'stays on' if kept else 'switched on' if body.on else 'switched off'}")
 
     @app.delete("/api/plugs/{plug_id}", dependencies=signed_in)
     async def remove_plug(plug_id: str) -> None:
