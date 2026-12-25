@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { COLOURS } from './look'
+import { COLOURS, FONTS } from './look'
 import styles from './styles.css?raw'
 
 function luminance(hex: string): number {
@@ -18,4 +18,10 @@ test.each(COLOURS)('what is written on a %s lamp can be read', (colour) => {
   const [, light, dark] = styles.match(new RegExp(`\\[data-colour='${colour}'\\] \\{\\s*--lamp: light-dark\\((#\\w{6}), (#\\w{6})\\)`)) ?? []
   const writing = styles.match(/--on-lamp: (#\w{6})/)![1]!
   for (const lamp of [light, dark]) expect(contrast(lamp!, writing)).toBeGreaterThanOrEqual(6)
+})
+
+test.each(FONTS)('the font %s has its files', (font) => {
+  const face = styles.match(new RegExp(`\\[data-font='${font}'\\] \\{\\s*--face: ([^;]+);`))?.[1]
+  if (font === 'system') expect(face).toBe('system-ui')
+  else expect(styles).toContain(`@font-face {\n  font-family: ${face};`)
 })

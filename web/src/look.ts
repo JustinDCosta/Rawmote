@@ -1,12 +1,23 @@
-/** How the app looks on this phone: light or dark, and the colour of everything that has power. */
+/** How the app looks on this phone: light or dark, the colour of everything that has power, and the typeface. */
 import { useSyncExternalStore } from 'react'
 
 export const THEMES = [['system', 'Automatic'], ['light', 'Light'], ['dark', 'Dark']] as const
 export const COLOURS = ['yellow', 'orange', 'red', 'pink', 'purple', 'blue', 'green', 'grey'] as const
+export const FONTS = [
+  ['b612', 'B612'],
+  ['system', 'System'],
+  ['inter', 'Inter'],
+  ['atkinson', 'Atkinson'],
+  ['plex', 'IBM Plex Sans'],
+  ['nunito', 'Nunito'],
+  ['bitter', 'Bitter'],
+  ['jetbrains', 'JetBrains Mono'],
+] as const
 
 export interface Look {
   theme: (typeof THEMES)[number][0]
   colour: (typeof COLOURS)[number]
+  font: (typeof FONTS)[number][0]
 }
 
 const KEPT = 'rawmote.look'
@@ -14,7 +25,7 @@ const KEPT = 'rawmote.look'
 const GROUND = { light: '#dde3e6', dark: '#0f1518' }
 const listeners = new Set<() => void>()
 
-let look: Look = { theme: 'system', colour: 'yellow' }
+let look: Look = { theme: 'system', colour: 'yellow', font: 'b612' }
 try {
   look = { ...look, ...JSON.parse(localStorage.getItem(KEPT) ?? '{}') }
 } catch {
@@ -22,8 +33,8 @@ try {
 }
 
 export function applyLook() {
-  const { theme, colour } = look
-  Object.assign(document.documentElement.dataset, { theme, colour })
+  const { theme, colour, font } = look
+  Object.assign(document.documentElement.dataset, { theme, colour, font })
   for (const scheme of ['light', 'dark'] as const)
     document.querySelector(`meta[name=theme-color][media*=${scheme}]`)?.setAttribute('content', GROUND[theme === 'system' ? scheme : theme])
 }

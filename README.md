@@ -15,7 +15,7 @@ Rawmote is a remote control for your own computer and the plug it hangs on. It r
 - **Listens to Google Home.** "Turn on Laptop" turns on the plug and the computer, "Turn off Laptop" shuts it down. Phrases of your own work too, such as "Let's get to work".
 - **Sits on your home screen.** A widget for Android shows how the computer is and turns it on and off, together with the plug.
 - **Switches any plug that works in the Smart Life app**, directly over your home network and not through the cloud.
-- **Looks the way you like.** Light, dark or like the rest of the phone, in eight colours. Each phone has its own look.
+- **Looks the way you like.** Light, dark or like the rest of the phone, in eight colours and eight fonts. Each phone has its own look.
 
 ![Four pages of the settings: the look of the app, the services that read the screen, voice control, and the widget](docs/settings.png)
 

@@ -36,7 +36,7 @@ Google Home ── Funnel ─ 127.0.0.1:8422 ┘ (optional)
 
 **The app** (`web/`) shows a snapshot of everything, which the server pushes over a WebSocket after each change. It holds no state of its own that could disagree with the server.
 
-The laptop on the main screen is the status display, so nothing else has to repeat it. There is one accent, the colour of a lamp, and only things that have power get it: the screen of a computer that is on, the cable, the switch of the plug, the button that turns something on. The typeface is B612, which was made for the screens in a cockpit.
+The laptop on the main screen is the status display, so nothing else has to repeat it. There is one accent, the colour of a lamp, and only things that have power get it: the screen of a computer that is on, the cable, the switch of the plug, the button that turns something on. The typeface is B612, which was made for the screens in a cockpit. Others can be chosen in the settings. All of them come from your own server, and a phone only fetches the one it uses.
 
 **The agent** (`laptop/agent/`) is a Windows service. It opens the connection to the server, not the other way round, so the computer has no open port. Windows gives services no access to the screen. For screenshots, the countdown window and polite shutdowns, the service starts a short-lived copy of itself in the session of the signed-in user.
 
