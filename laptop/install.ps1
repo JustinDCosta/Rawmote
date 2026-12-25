@@ -8,6 +8,7 @@ $Fingerprint = '@FINGERPRINT@'
 $Code = '@CODE@'
 $Files = [ordered]@{
     'RawmoteAgent.exe'  = '@HASH:RawmoteAgent.exe@'
+    'RawmoteUnlock.dll' = '@HASH:RawmoteUnlock.dll@'
     'uninstall.ps1'     = '@HASH:uninstall.ps1@'
 }
 
@@ -94,7 +95,7 @@ function Enable-Waking {
 function Install-Service {
     if (-not (Get-Service Rawmote -ErrorAction SilentlyContinue)) {
         New-Service -Name Rawmote -DisplayName 'Rawmote' -StartupType Automatic -BinaryPathName "`"$agent`"" `
-            -Description 'Lets your phone turn this computer off and lock it.' | Out-Null
+            -Description 'Lets your phone turn this computer off, lock it and unlock it.' | Out-Null
     }
     Invoke-Quietly { sc.exe failure Rawmote reset= 86400 actions= restart/5000/restart/30000/restart/60000 }
 
@@ -109,6 +110,14 @@ function Install-Service {
     }
     foreach ($name in $about.Keys) { Set-ItemProperty $entry $name $about[$name] }
     foreach ($name in 'NoModify', 'NoRepair') { Set-ItemProperty $entry $name 1 -Type DWord }
+}
+
+function Enable-Unlock {
+    if (Test-Path "$data\unlock.json") { return }
+    Step 'Fingerprint unlock'
+    Write-Host 'After turning this computer on from your phone, you can unlock it with the fingerprint reader of the phone.'
+    Write-Host 'Your PIN and your own fingerprint reader keep working as before.'
+    if (Ask 'Set that up now?') { & $agent unlock }
 }
 
 function Start-Agent {
@@ -139,12 +148,14 @@ try {
     if ($LASTEXITCODE) { throw 'This computer could not be paired.' }
     Enable-Waking
     Install-Service
+    Enable-Unlock
     $connected = Start-Agent
 
     $wakes = @(Get-WiredCard | Where-Object { (powercfg.exe /devicequery wake_armed) -contains $_.InterfaceDescription }).Count -gt 0
     if ($connected) { Write-Host "`nDone. This computer is in Rawmote now." -ForegroundColor Green }
     else { Write-Host "`nInstalled, but not connected yet. The reason is in $data\agent.log." -ForegroundColor Yellow }
     Write-Host "  Wake from the network  $(if ($wakes) { 'allowed' } else { 'not offered by the network driver' })"
+    Write-Host "  Fingerprint unlock     $(if (Test-Path "$data\unlock.json") { 'on' } else { 'off' })"
     Write-Host "`nOne thing only you can check: 'Wake on LAN' has to be on in the BIOS of this computer."
 } catch {
     $failed = $true

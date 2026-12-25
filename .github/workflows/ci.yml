@@ -35,3 +35,12 @@ jobs:
       - uses: actions/checkout@v7
       - run: dotnet test laptop/agent.tests
       - run: dotnet build laptop/agent -c Release
+
+  # The part for the Windows sign-in screen
+  unlock:
+    runs-on: ubuntu-latest
+    container: debian:trixie-slim
+    steps:
+      - uses: actions/checkout@v7
+      - run: apt-get update && apt-get install -y --no-install-recommends g++-mingw-w64-x86-64-win32 make
+      - run: make -C laptop/unlock

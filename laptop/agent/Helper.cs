@@ -19,6 +19,11 @@ static class Helper
     {
         // Without this Windows hands out scaled-down coordinates and the pictures get cut off.
         Native.SetProcessDpiAwarenessContext(PerMonitorAware);
+        if (job == "knock")
+        {
+            Knock();
+            return;
+        }
         using var pipe = new NamedPipeClientStream(".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
         pipe.Connect(5000);
         switch (job)
@@ -88,5 +93,18 @@ static class Helper
         window.Shown += (_, _) => listener.Start();
         Application.Run(window);
         try { pipe.WriteByte(window.KeepOn ? (byte)1 : (byte)0); } catch (IOException) { }
+    }
+
+    static void Knock()
+    {
+        const int keyboard = 1;
+        const uint keyUp = 2;
+        const ushort space = 0x20; // presses the button of an error page, and opens the lock picture
+        var press = new[]
+        {
+            new Native.Input { Type = keyboard, Key = space },
+            new Native.Input { Type = keyboard, Key = space, KeyFlags = keyUp },
+        };
+        Native.SendInput(2, press, Marshal.SizeOf<Native.Input>());
     }
 }

@@ -17,7 +17,7 @@ namespace Rawmote;
 /// </summary>
 static class Sessions
 {
-    const int UserName = 5, InfoEx = 25;
+    const int UserName = 5, DomainName = 7, InfoEx = 25;
 
     public static readonly string Program_ = Assembly.GetExecutingAssembly().Location;
 
@@ -36,6 +36,14 @@ static class Sessions
         {
             Native.WTSFreeMemory(info);
         }
+    }
+
+    /// <summary>The account signed in at the computer, or null.</summary>
+    public static NTAccount? Person()
+    {
+        var session = Native.WTSGetActiveConsoleSessionId();
+        var name = Text(session, UserName);
+        return string.IsNullOrEmpty(name) ? null : new NTAccount(Text(session, DomainName), name);
     }
 
     static string Text(uint session, int what)
@@ -76,6 +84,32 @@ static class Sessions
         finally
         {
             Native.CloseHandle(token);
+        }
+    }
+
+    /// <summary>Presses a key on the lock screen, as somebody sitting there would to get on.</summary>
+    public static void KnockOnLockScreen()
+    {
+        const uint duplicate = 0x2, everything = 0xF01FF;
+        const int sessionId = 12;
+        if (!Native.OpenProcessToken(Native.GetCurrentProcess(), duplicate, out var mine)) throw Native.Failed("OpenProcessToken");
+        try
+        {
+            if (!Native.DuplicateTokenEx(mine, everything, IntPtr.Zero, 2, 1, out var token)) throw Native.Failed("DuplicateTokenEx");
+            try
+            {
+                var session = Native.WTSGetActiveConsoleSessionId();
+                if (!Native.SetTokenInformation(token, sessionId, ref session, sizeof(uint))) throw Native.Failed("SetTokenInformation");
+                Start(token, @"winsta0\winlogon", "knock");
+            }
+            finally
+            {
+                Native.CloseHandle(token);
+            }
+        }
+        finally
+        {
+            Native.CloseHandle(mine);
         }
     }
 

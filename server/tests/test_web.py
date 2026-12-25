@@ -83,6 +83,34 @@ async def test_turning_on_and_off(phone, rawmote, computer):
     assert (await phone.post("/api/computers/nope/up")).status_code == 404
 
 
+async def test_unlocking_carries_the_fingerprint_to_the_computer(phone, rawmote, computer, key):
+    mine = rawmote.auth.passkeys()[0]["id"]
+    computer.answers["unlock_begin"] = {"challenge": "Y2hhbGxlbmdl", "keys": ["a2V5", mine]}
+    await computer.connect(session="locked")
+    begun = (await phone.post(f"/api/computers/{computer.id}/unlock/begin")).json()
+    assert begun["userVerification"] == "required"
+    assert begun["allowCredentials"] == [{"type": "public-key", "id": mine}], "no point in asking for another phone's fingerprint"
+    signed = key.sign(begun)
+    assert (await phone.post(f"/api/computers/{computer.id}/unlock", json=signed)).status_code == 200
+    sent = next(message for message in computer.asked if message["do"] == "unlock")
+    assert (sent["key"], sent["signature"]) == (signed["id"], signed["response"]["signature"])
+
+
+async def test_a_refused_unlock_says_why(phone, computer):
+    computer.answers["unlock_begin"] = {"ok": False, "error": "Fingerprint unlock is not set up on this computer."}
+    await computer.connect(session="locked")
+    answer = await phone.post(f"/api/computers/{computer.id}/unlock/begin")
+    assert (answer.status_code, answer.json()["detail"]) == (409, "Fingerprint unlock is not set up on this computer.")
+
+
+async def test_a_phone_the_computer_does_not_know_is_told_what_to_do(phone, computer):
+    computer.answers["unlock_begin"] = {"challenge": "Y2hhbGxlbmdl", "keys": ["a2V5"]}
+    await computer.connect(session="locked")
+    answer = await phone.post(f"/api/computers/{computer.id}/unlock/begin")
+    assert answer.status_code == 409
+    assert "does not know this phone yet" in answer.json()["detail"]
+
+
 async def test_watching_needs_the_bridge(phone, rawmote, computer):
     await computer.connect()
     answer = await phone.post(f"/api/computers/{computer.id}/watch", json={})

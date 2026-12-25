@@ -81,7 +81,11 @@ class Rawmote:
     async def _tell_it_is_up(self, computer: dict[str, Any]) -> None:
         if self.live.someone_is_looking:
             return
-        await self.push.send(f"{computer['name']} is on", "It is ready.", tag=f"up-{computer['id']}")
+        title, tag = f"{computer['name']} is on", f"up-{computer['id']}"
+        if self.computers.view(computer)["unlock"]:
+            await self.push.send(title, "Tap to unlock it with your fingerprint.", tag=tag, unlock=computer["id"])
+        else:
+            await self.push.send(title, "It is ready.", tag=tag)
 
     async def serve(self) -> None:
         if not self.auth.passkeys():

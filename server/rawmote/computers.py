@@ -143,7 +143,7 @@ class Computers:
             link.answer(message)
             return
         if kind == "hello":
-            info = {key: message.get(key) for key in ("version", "os", "power")}
+            info = {key: message.get(key) for key in ("version", "os", "power", "unlock")}
             values: dict[str, Any] = {"info": json.dumps(info)}
             if message.get("macs"):
                 values["macs"] = json.dumps([normalise_mac(mac) for mac in message["macs"]])
@@ -189,5 +189,6 @@ class Computers:
             "os": info.get("os"),
             "version": info.get("version"),
             "power": info.get("power"),
+            "unlock": info.get("unlock"),
             "macs": json.loads(row["macs"]),
         }
