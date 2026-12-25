@@ -1,0 +1,175 @@
+"""The app on the phone and the API behind it."""
+
+from __future__ import annotations
+
+import asyncio
+import io
+from typing import TYPE_CHECKING, Any
+from urllib.parse import urlsplit
+
+import segno
+from fastapi import Depends, FastAPI, Header, HTTPException, Request, WebSocket, WebSocketDisconnect
+from fastapi.responses import FileResponse, JSONResponse
+from pydantic import BaseModel, Field
+
+from .auth import AuthError
+
+if TYPE_CHECKING:
+    from .app import Rawmote
+
+
+class Code(BaseModel):
+    code: str = Field(max_length=40)
+    label: str = Field(min_length=1, max_length=60)
+
+
+class NewPasskey(Code):
+    ticket: str
+    credential: dict[str, Any]
+
+
+class SignIn(BaseModel):
+    ticket: str
+    credential: dict[str, Any]
+
+
+def build(rawmote: Rawmote) -> FastAPI:
+    app = FastAPI(title="Rawmote", docs_url=None, redoc_url=None, openapi_url=None)
+    auth, store, live = rawmote.auth, rawmote.store, rawmote.live
+
+    def bearer(authorization: str = Header("")) -> str:
+        return authorization.removeprefix("Bearer ")
+
+    def phone(token: str = Depends(bearer)) -> dict[str, Any]:
+        session = auth.session(token)
+        if not session:
+            raise HTTPException(401, "Sign in first.")
+        return session
+
+    signed_in = [Depends(phone)]
+
+    # Errors the owner can read. Anything else stays a plain 500.
+    def explain(status: int):
+        async def handler(_: Request, error: Exception) -> JSONResponse:
+            return JSONResponse({"detail": str(error)}, status)
+
+        return handler
+
+    for kind, status in {AuthError: 403}.items():
+        app.add_exception_handler(kind, explain(status))
+
+    @app.exception_handler(KeyError)
+    async def not_found(*_: Any) -> JSONResponse:
+        return JSONResponse({"detail": "That no longer exists."}, 404)
+
+    @app.middleware("http")
+    async def headers(request: Request, call_next):
+        response = await call_next(request)
+        host = urlsplit(rawmote.settings.origin).netloc
+        response.headers["Content-Security-Policy"] = (
+            f"default-src 'self'; img-src 'self' blob: data:; connect-src 'self' ws://{host} wss://{host}; "
+            "object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+        )
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["Referrer-Policy"] = "no-referrer"
+        if request.url.path.startswith("/api/"):
+            response.headers.setdefault("Cache-Control", "no-store")
+        return response
+
+    # Signing in ---------------------------------------------------------------
+
+    @app.get("/api/health")
+    async def health() -> dict[str, Any]:
+        return {"ok": True}
+
+    @app.get("/api/hello")
+    async def hello(token: str = Depends(bearer)) -> dict[str, Any]:
+        return {"signedIn": bool(auth.session(token)), "hasPhones": bool(auth.passkeys())}
+
+    @app.post("/api/phones/begin")
+    async def begin_phone(body: Code) -> dict[str, Any]:
+        return auth.start_registration(body.code, body.label)
+
+    @app.post("/api/phones")
+    async def add_phone(body: NewPasskey) -> dict[str, str]:
+        token = auth.finish_registration(body.code, body.label, body.ticket, body.credential)
+        store.log("phone", f"{body.label} can now sign in")
+        return {"token": token}
+
+    @app.post("/api/sign-in/begin")
+    async def begin_sign_in() -> dict[str, Any]:
+        return auth.start_sign_in()
+
+    @app.post("/api/sign-in")
+    async def sign_in(body: SignIn) -> dict[str, str]:
+        return {"token": auth.finish_sign_in(body.ticket, body.credential)}
+
+    @app.post("/api/sign-out", dependencies=signed_in)
+    async def sign_out(token: str = Depends(bearer)) -> None:
+        auth.close_session(token)
+
+    @app.get("/api/phones", dependencies=signed_in)
+    async def phones(session: dict = Depends(phone)) -> list[dict[str, Any]]:
+        return [
+            {
+                "id": p["id"],
+                "label": p["label"],
+                "createdAt": p["created_at"],
+                "usedAt": p["used_at"],
+                "isThis": p["id"] == session["passkey_id"],
+            }
+            for p in auth.passkeys()
+        ]
+
+    @app.post("/api/phones/code", dependencies=signed_in)
+    async def phone_code() -> dict[str, Any]:
+        code = auth.new_code("phone", minutes=15)
+        link = f"{rawmote.settings.origin}/#/join/{code}"
+        return {"code": code, "link": link, "qr": qr_svg(link), "minutes": 15}
+
+    @app.delete("/api/phones/{passkey_id}", dependencies=signed_in)
+    async def remove_phone(passkey_id: str) -> None:
+        auth.remove_passkey(passkey_id)
+
+    # State ----------------------------------------------------------------------
+
+    @app.websocket("/api/live")
+    async def live_feed(socket: WebSocket) -> None:
+        await socket.accept()
+        try:
+            token = await asyncio.wait_for(socket.receive_text(), 10)
+            if not auth.session(token):
+                await socket.close(4401)
+                return
+            await live.serve(socket)
+        except (WebSocketDisconnect, TimeoutError):
+            pass
+
+    @app.get("/api/state", dependencies=signed_in)
+    async def state() -> dict[str, Any]:
+        return rawmote.snapshot()
+
+    @app.get("/api/activity", dependencies=signed_in)
+    async def activity() -> list[dict[str, Any]]:
+        return store.all("SELECT id, at, kind, text FROM events ORDER BY id DESC LIMIT 200")
+
+    # The app itself ---------------------------------------------------------------------------
+
+    @app.get("/{path:path}", include_in_schema=False)
+    async def files(path: str) -> FileResponse:
+        root = rawmote.settings.web_dir.resolve()
+        wanted = (root / path).resolve()
+        if path and wanted.is_relative_to(root) and wanted.is_file():
+            forever = path.startswith("assets/")
+            return FileResponse(wanted, headers={"Cache-Control": "public, max-age=31536000, immutable" if forever else "no-cache"})
+        if path.startswith("api/") or "." in path.rsplit("/", 1)[-1]:
+            raise HTTPException(404)
+        return FileResponse(root / "index.html", headers={"Cache-Control": "no-cache"})
+
+    return app
+
+
+def qr_svg(text: str) -> str:
+    out = io.BytesIO()
+    segno.make(text, error="m").save(out, kind="svg", xmldecl=False, svgns=True, omitsize=True, border=2, light="#fff")
+    return out.getvalue().decode()
