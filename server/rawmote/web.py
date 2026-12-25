@@ -41,7 +41,7 @@ class SignIn(BaseModel):
 
 class Down(BaseModel):
     action: Literal["sleep", "shutdown", "restart"]
-    cutPlug: bool = False
+    cutPlug: bool | None = None  # as the computer is set up, unless said otherwise
     force: bool = False
 
 
@@ -55,6 +55,7 @@ class NewWatch(BaseModel):
 class ComputerChanges(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=60)
     plugId: str | None = None
+    cutPlug: bool | None = None
 
 
 class BridgeChanges(BaseModel):
@@ -223,6 +224,8 @@ def build(rawmote: Rawmote) -> FastAPI:
             if changes["plugId"]:
                 plugs.get(changes["plugId"])
             store.update("computers", computer_id, plug_id=changes["plugId"])
+        if changes.get("cutPlug") is not None:
+            store.update("computers", computer_id, cut_plug=int(changes["cutPlug"]))
         live.changed()
 
     @app.delete("/api/computers/{computer_id}", dependencies=signed_in)
@@ -243,7 +246,8 @@ def build(rawmote: Rawmote) -> FastAPI:
         watch = watches.active(computer_id)
         if watch and body.action != "restart":
             await watches.stop(watch["id"], "Stopped watching: powered down by hand")
-        power.start(computer_id, power.down(computer_id, body.action, cut_plug=body.cutPlug, force=body.force))
+        cut_plug = computers.get(computer_id)["cut_plug"] if body.cutPlug is None else body.cutPlug
+        power.start(computer_id, power.down(computer_id, body.action, cut_plug=bool(cut_plug), force=body.force))
 
     @app.post("/api/computers/{computer_id}/dismiss", dependencies=signed_in)
     async def dismiss(computer_id: str) -> None:

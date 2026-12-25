@@ -186,6 +186,7 @@ class Computers:
             "since": row["changed_at"],
             "battery": link.battery if link else self.store.get(f"battery:{row['id']}"),
             "plugId": row["plug_id"],
+            "cutPlug": bool(row["cut_plug"]),
             "os": info.get("os"),
             "version": info.get("version"),
             "power": info.get("power"),

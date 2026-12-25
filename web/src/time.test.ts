@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { countdown, day, moment } from './time'
+import { countdown, day, longDay, moment } from './time'
 
 const at = (text: string) => new Date(text).getTime() / 1000
 const now = at('2026-03-11T14:30:00') // a Wednesday
@@ -16,6 +16,10 @@ test('days follow the calendar, not 24 hour steps', () => {
   expect(day(at('2026-03-10T23:59:00'), at('2026-03-11T00:01:00'))).toBe('Yesterday')
   // The night the clocks change is an hour short.
   expect(day(at('2026-03-28T12:00:00'), at('2026-03-29T12:00:00'))).toBe('Yesterday')
+})
+
+test('the lock screen names the whole day', () => {
+  expect(longDay(now)).toMatch(/^Wednesday,? 11 March$/)
 })
 
 test('countdowns stop at zero', () => {

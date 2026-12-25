@@ -33,6 +33,8 @@ computer ── home network ───── :8421 ┘
 
 **The app** (`web/`) shows a snapshot of everything, which the server pushes over a WebSocket after each change. It holds no state of its own that could disagree with the server.
 
+It follows the conventions of Apple's own apps: grouped lists, the type sizes of iOS, one tint colour, a question only before something that cannot be undone. The laptop on the main screen is the status display, so nothing else has to repeat it. Apple allows its typeface San Francisco on its own platforms only. An iPhone or a Mac shows it anyway, because it is the system's typeface there. Everything else gets Inter, set in the same sizes and spacing.
+
 **The agent** (`laptop/agent/`) is a Windows service. It opens the connection to the server, not the other way round, so the computer has no open port. Windows gives services no access to the screen. For screenshots, the countdown window and polite shutdowns, the service starts a short-lived copy of itself in the session of the signed-in user.
 
 **The unlock part** (`laptop/unlock/`) is a small DLL that Windows loads into its sign-in screen, a *credential provider*. Windows has no other supported way to sign somebody in from outside.

@@ -57,6 +57,11 @@ CREATE TABLE IF NOT EXISTS subscriptions (
 );
 """
 
+# Columns that came later. Databases of any age get the ones they lack.
+ADDED = {
+    "computers": {"cut_plug": "INTEGER NOT NULL DEFAULT 1"},
+}
+
 EVENTS_KEPT = 500
 
 
@@ -73,6 +78,11 @@ class Store:
         self._db.execute("PRAGMA journal_mode = WAL")
         self._db.execute("PRAGMA foreign_keys = ON")
         self._db.executescript(SCHEMA)
+        for table, columns in ADDED.items():
+            present = {column["name"] for column in self.all(f"PRAGMA table_info({table})")}
+            for name, kind in columns.items():
+                if name not in present:
+                    self.run(f"ALTER TABLE {table} ADD COLUMN {name} {kind}")
 
     def run(self, sql: str, *args: Any) -> int:
         """Execute a statement and return how many rows it touched."""
