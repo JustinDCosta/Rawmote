@@ -36,6 +36,17 @@ CREATE TABLE IF NOT EXISTS computers (
     plug_id TEXT REFERENCES plugs(id) ON DELETE SET NULL,
     down_reason TEXT, changed_at REAL NOT NULL, created_at REAL NOT NULL
 );
+CREATE TABLE IF NOT EXISTS watches (
+    id TEXT PRIMARY KEY, computer_id TEXT NOT NULL REFERENCES computers(id) ON DELETE CASCADE,
+    goal TEXT NOT NULL, every_minutes INTEGER NOT NULL, then_do TEXT NOT NULL,
+    cut_plug INTEGER NOT NULL, status TEXT NOT NULL, next_check_at REAL, down_at REAL,
+    started_at REAL NOT NULL, ended_at REAL, outcome TEXT
+);
+CREATE TABLE IF NOT EXISTS checks (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    watch_id TEXT NOT NULL REFERENCES watches(id) ON DELETE CASCADE,
+    at REAL NOT NULL, verdict TEXT NOT NULL, seen TEXT NOT NULL, method TEXT, shots TEXT NOT NULL DEFAULT '[]'
+);
 CREATE TABLE IF NOT EXISTS events (
     id INTEGER PRIMARY KEY AUTOINCREMENT, at REAL NOT NULL,
     kind TEXT NOT NULL, computer_id TEXT, text TEXT NOT NULL

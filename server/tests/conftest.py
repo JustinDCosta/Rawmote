@@ -1,10 +1,13 @@
 from __future__ import annotations
 
 import asyncio
+import base64
+import io
 from pathlib import Path
 from typing import Any
 
 import pytest
+from PIL import Image
 from softkey import SoftKey
 
 from rawmote.app import Rawmote
@@ -12,6 +15,7 @@ from rawmote.computers import Link
 from rawmote.plugs import PlugError
 from rawmote.power import Power
 from rawmote.settings import Settings
+from rawmote.watch import Watches
 
 ORIGIN = "https://home.example.ts.net:8420"
 
@@ -46,7 +50,7 @@ class FakeComputer:
         self.rawmote = rawmote
         self.id = computer_id
         self.asked: list[dict[str, Any]] = []
-        self.answers: dict[str, dict[str, Any]] = {}
+        self.answers: dict[str, dict[str, Any]] = {"look": {"screens": [base64.b64encode(picture()).decode()]}}
         self.goes_down = True
         self.link: Link | None = None
 
@@ -71,6 +75,12 @@ class FakeComputer:
 
     def was_asked(self, do: str) -> bool:
         return any(message["do"] == do for message in self.asked)
+
+
+def picture(text: str = "", size: tuple[int, int] = (320, 200)) -> bytes:
+    out = io.BytesIO()
+    Image.new("RGB", size, "navy").save(out, "JPEG")
+    return out.getvalue()
 
 
 @pytest.fixture
@@ -100,6 +110,7 @@ def quick(monkeypatch: pytest.MonkeyPatch) -> None:
             "BEFORE_CUTTING": 0.1,
             "BEFORE_CUTTING_BARE": 0.4,
         },
+        Watches: {"SECOND_LOOK": 0.05, "GRACE": 0.3},
     }.items():
         for name, value in values.items():
             monkeypatch.setattr(owner, name, value)
