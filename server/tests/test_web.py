@@ -148,6 +148,23 @@ async def test_a_plug_joins_the_only_computer(phone, rawmote, computer, plug):
     assert rawmote.computers.get(computer.id)["plug_id"] is None
 
 
+async def test_whether_the_plug_goes_off_too_is_up_to_each_computer(phone, rawmote, computer, plugged, plug):
+    async def shut_down(**body) -> None:
+        plug.on = True
+        await computer.connect()
+        await phone.post(f"/api/computers/{computer.id}/down", json={"action": "shutdown", **body})
+        await eventually(lambda: rawmote.snapshot()["computers"][0]["state"] == "off" and not rawmote.power.jobs)
+
+    await shut_down()
+    assert not plug.on, "it does unless told otherwise"
+    assert (await phone.patch(f"/api/computers/{computer.id}", json={"cutPlug": False})).status_code == 200
+    assert rawmote.snapshot()["computers"][0]["cutPlug"] is False
+    await shut_down()
+    assert plug.on
+    await shut_down(cutPlug=True)
+    assert not plug.on, "said for this one time"
+
+
 async def test_the_switch_in_the_app_stops_the_countdown(phone, rawmote, computer, plugged, plug):
     plug.on = True
     await computer.connect()
