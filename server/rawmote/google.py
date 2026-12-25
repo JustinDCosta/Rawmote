@@ -311,7 +311,7 @@ def _page(problem: str = "", *, form: bool = True) -> HTMLResponse:
         <input id="code" name="code" required autofocus autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="40">
         <button>Allow</button>
       </form>
-      <p class="hint">Rawmote shows the code under Settings, Voice Control, Google Home.</p>"""
+      <p class="hint">Rawmote shows the code under Settings, Voice control, Google Home.</p>"""
     return HTMLResponse(PAGE.replace("@CONTENT@", note + (fields if form else "")), 400 if problem else 200)
 
 
@@ -322,17 +322,17 @@ PAGE = """<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Rawmote and Google Home</title>
 <style>
-  :root { color-scheme: light dark; --ground: light-dark(#f2f2f7, #000); --cell: light-dark(#fff, #1c1c1e);
-    --text: light-dark(#000, #fff); --quiet: light-dark(#66666b, #98989f); --tint: light-dark(#0071e3, #0a84ff); }
-  body { margin: 0 auto; padding: 3rem 1.25rem; max-width: 26rem; background: var(--ground); color: var(--text);
-    font: 1.0625rem/1.45 -apple-system, system-ui, sans-serif; }
+  :root { color-scheme: light dark; --ground: light-dark(#dde3e6, #0f1518); --raised: light-dark(#eef2f3, #1a2328);
+    --line: light-dark(#b9c4c9, #2f3b41); --ink: light-dark(#12191d, #e6ecee); --quiet: light-dark(#4d5b62, #9aa8af); }
+  body { margin: 0 auto; padding: 3rem 1.25rem; max-width: 26rem; background: var(--ground); color: var(--ink);
+    font: 1.0625rem/1.45 system-ui, sans-serif; }
   h1 { margin: 0 0 1rem; font-size: 1.75rem; line-height: 1.2; }
   form { margin: 1.75rem 0 1rem; }
-  label { display: block; margin: 0 0 .5rem; font-weight: 600; }
+  label { display: block; margin: 0 0 .375rem; font-weight: 700; }
   input, button { box-sizing: border-box; width: 100%; min-height: 3.25rem; border: 0; border-radius: .875rem; font: inherit; }
-  input { padding: 0 1rem; background: var(--cell); color: inherit; letter-spacing: .06em; }
-  button { margin-top: 1rem; background: #0071e3; color: #fff; font-weight: 600; }
-  :focus-visible { outline: 3px solid var(--tint); outline-offset: 2px; }
+  input { padding: 0 .875rem; border: 1.5px solid var(--line); background: var(--raised); color: inherit; letter-spacing: .06em; }
+  button { margin-top: 1rem; background: var(--ink); color: var(--ground); font-weight: 700; }
+  :focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
   .hint { color: var(--quiet); font-size: .9375rem; }
   .problem { color: light-dark(#c4001a, #ff6961); }
 </style>

@@ -123,7 +123,7 @@ async def test_a_phone_the_computer_does_not_know_is_told_what_to_do(phone, comp
 async def test_watching_needs_a_model(phone, rawmote, computer):
     await computer.connect()
     answer = await phone.post(f"/api/computers/{computer.id}/watch", json={})
-    assert answer.json()["detail"] == "Choose a model in the settings first, under Screen Reading."
+    assert answer.json()["detail"] == "Choose a model in the settings first, under Screen reading."
 
 
 async def test_a_watch_from_start_to_screenshot(phone, rawmote, computer, services):

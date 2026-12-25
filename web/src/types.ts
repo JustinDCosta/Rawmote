@@ -12,7 +12,7 @@ export interface Computer {
   name: string
   state: 'on' | 'locked' | 'signin' | 'asleep' | 'off' | 'lost'
   since: number
-  battery: Battery | null
+  battery: { percent: number; charging: boolean } | null
   plugId: string | null
   /** Whether the plug goes off once this computer is down. */
   cutPlug: boolean
@@ -27,11 +27,6 @@ export interface Computer {
   macs: string[]
   job: Job | null
   watch: Watch | null
-}
-
-export interface Battery {
-  percent: number
-  charging: boolean
 }
 
 /** A computer on its way up or down. With an error, it did not get there. */

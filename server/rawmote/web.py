@@ -307,7 +307,7 @@ def build(rawmote: Rawmote) -> FastAPI:
     async def begin_watch(computer_id: str, body: NewWatch) -> dict[str, str]:
         computers.link(computer_id)
         if not services.ready:
-            raise ServiceError("Choose a model in the settings first, under Screen Reading.")
+            raise ServiceError("Choose a model in the settings first, under Screen reading.")
         cut_plug = body.cutPlug and bool(computers.get(computer_id)["plug_id"])
         return {"id": await watches.begin(computer_id, body.goal, body.everyMinutes, body.thenDo, cut_plug)}
 

@@ -1,10 +1,13 @@
 import { useEffect, useState } from 'react'
 import { call, explain, post } from '../api'
+import { Icon } from '../icons'
 import type { Offer, Service, ServiceDetails } from '../types'
-import { Button, Group, Page, Row, useAction, useConfirm, useNotify } from '../ui'
+import { Field, Key, Page, Row, useAction, useNotify } from '../ui'
 
 const HERE = '#/settings/reading'
-const TEXT_ONLY = 'Pictures do not reach this model. It gets the text on the screen instead, which is enough for most downloads and terminals.'
+const WHAT_FOR = 'While Rawmote waits for a job, a model looks at screenshots of the computer.'
+const TEXT_ONLY =
+  'Pictures do not reach this model. Rawmote reads the text on the screen itself and sends that, which is enough for most downloads and terminals but not for things without text.'
 
 /** Services where the address is up to the owner. */
 const isOwn = (kind: string) => kind === 'omnibridge' || kind === 'other'
@@ -13,24 +16,24 @@ export function ScreenReading({ services }: { services: Service[] }) {
   const { busy, run } = useAction()
   if (!services.length) return <AddService back="#/settings" />
   return (
-    <Page title="Screen Reading" back="#/settings">
+    <Page title="Screen reading" back="#/settings">
+      <p>{WHAT_FOR}</p>
       {services.length > 1 && (
-        <Group footer="If it does not answer, the others step in.">
-          <Row title="Ask First" icon="choose">
-            <select aria-label="Ask first" disabled={busy} value={services[0]!.id} onChange={(event) => void run(() => post(`/api/services/${event.target.value}/first`))}>
-              {services.map(({ id, name }) => (
-                <option key={id} value={id}>{name}</option>
-              ))}
-            </select>
-          </Row>
-        </Group>
+        <Field label="Ask first" hint="If it does not answer, the others step in.">
+          <select disabled={busy} value={services[0]!.id} onChange={(event) => void run(() => post(`/api/services/${event.target.value}/first`))}>
+            {services.map(({ id, name }) => (
+              <option key={id} value={id}>{name}</option>
+            ))}
+          </select>
+        </Field>
       )}
-      <Group title="Services" footer="While Rawmote waits for a job, a model looks at screenshots of the computer.">
+      <section>
+        <h2>Services</h2>
         {services.map(({ id, name, model, seesPictures }) => (
           <Row key={id} title={name} note={seesPictures === false ? `${model}, text only` : model} to={`${HERE}/${id}`} />
         ))}
-        <Row kind="action" title="Add Service" to={`${HERE}/new`} />
-      </Group>
+        <Row title="Add a service" to={`${HERE}/new`} />
+      </section>
     </Page>
   )
 }
@@ -42,20 +45,18 @@ function useOffers() {
   return offers
 }
 
-const nameOf = (offer: Offer) => offer.name || 'Other Address'
+const nameOf = (offer: Offer) => offer.name || 'Other address'
 
 export function AddService({ back = HERE }: { back?: string }) {
   const offers = useOffers()
   return (
-    <Page title={back === HERE ? 'Add Service' : 'Screen Reading'} back={back}>
-      <p>While Rawmote waits for a job, a model looks at screenshots of the computer. Choose who runs that model.</p>
-      {offers.length > 0 && (
-        <Group>
-          {offers.map((offer) => (
-            <Row key={offer.kind} title={nameOf(offer)} note={offer.note} to={`${HERE}/new/${offer.kind}`} />
-          ))}
-        </Group>
-      )}
+    <Page title={back === HERE ? 'Add a service' : 'Screen reading'} back={back}>
+      <p>{WHAT_FOR} Choose who runs that model.</p>
+      <section>
+        {offers.map((offer) => (
+          <Row key={offer.kind} title={nameOf(offer)} note={offer.note} to={`${HERE}/new/${offer.kind}`} />
+        ))}
+      </section>
     </Page>
   )
 }
@@ -65,7 +66,7 @@ export function NewService({ kind }: { kind: string }) {
   const offer = useOffers().find((entry) => entry.kind === kind)
   const [url, setUrl] = useState('')
   const [key, setKey] = useState('')
-  if (!offer) return <Page title="Add Service" back={`${HERE}/new`}>{null}</Page>
+  if (!offer) return <Page title="Add a service" back={`${HERE}/new`}>{null}</Page>
 
   const own = isOwn(kind)
   const add = async () => {
@@ -75,27 +76,27 @@ export function NewService({ kind }: { kind: string }) {
   }
   return (
     <Page title={nameOf(offer)} back={`${HERE}/new`}>
-      <Group footer={`It gets screenshots of the computer while Rawmote waits for a job.${kind === 'other' ? ' Ollama needs no key.' : ''}`}>
-        {offer.keyPage && <Row kind="action" title="Get a Key" icon="open" to={offer.keyPage} />}
-        {own && (
-          <Row title="Address">
-            <input aria-label="Address" type="url" value={url} placeholder={offer.url || 'http://192.168.1.20:11434'} autoComplete="off" onChange={(event) => setUrl(event.target.value)} />
-          </Row>
-        )}
-        <Row title="Key">
-          <input aria-label="Key" type="password" value={key} placeholder={kind === 'other' ? 'Optional' : 'Paste it here'} autoComplete="off" onChange={(event) => setKey(event.target.value)} />
-        </Row>
-      </Group>
-      <div className="buttons">
-        <Button kind="main" disabled={kind === 'other' ? !url.trim() : !key.trim()} onPress={add}>Add</Button>
-      </div>
+      <p>It gets screenshots of the computer while Rawmote waits for a job.</p>
+      {offer.keyPage && (
+        <a className="key" href={offer.keyPage} target="_blank">
+          <Icon name="open" /> Get a key
+        </a>
+      )}
+      {own && (
+        <Field label="Address">
+          <input type="url" value={url} placeholder={offer.url || 'http://192.168.1.20:11434'} autoComplete="off" onChange={(event) => setUrl(event.target.value)} />
+        </Field>
+      )}
+      <Field label="Key" hint={kind === 'other' ? 'Ollama needs none.' : undefined}>
+        <input type="password" value={key} autoComplete="off" onChange={(event) => setKey(event.target.value)} />
+      </Field>
+      <Key kind="main" disabled={kind === 'other' ? !url.trim() : !key.trim()} onPress={add}>Add</Key>
     </Page>
   )
 }
 
 export function ServiceSettings({ service: { id, name, kind } }: { service: Service }) {
   const notify = useNotify()
-  const ask = useConfirm()
   const { run } = useAction()
   const [saved, setSaved] = useState<ServiceDetails>()
   const [url, setUrl] = useState('')
@@ -116,41 +117,34 @@ export function ServiceSettings({ service: { id, name, kind } }: { service: Serv
     notify(`${name} works.`)
   }
   const remove = async () => {
-    if (!(await ask({ title: `Remove ${name}?`, text: 'Its key is deleted here. It stays valid at the service.', action: 'Remove' }))) return
-    void run(async () => {
-      await call('DELETE', path)
-      location.replace(HERE)
-    })
+    await call('DELETE', path)
+    location.replace(HERE)
   }
+  if (!saved) return <Page title={name} back={HERE}>{null}</Page>
   return (
     <Page title={name} back={HERE}>
-      {saved && (
-        <>
-          <Group footer={saved.seesPictures === null ? undefined : saved.seesPictures ? 'This model sees the screenshots.' : TEXT_ONLY}>
-            {isOwn(kind) && (
-              <Row title="Address">
-                <input aria-label="Address" type="url" value={url} autoComplete="off" onChange={(event) => setUrl(event.target.value)} />
-              </Row>
-            )}
-            <Row title="Key">
-              <input aria-label="Key" type="password" value={key} placeholder={saved.hasKey ? 'Saved' : 'None'} autoComplete="off" onChange={(event) => setKey(event.target.value)} />
-            </Row>
-            <Row title="Model" icon="choose">
-              <select aria-label="Model" value={model} onChange={(event) => setModel(event.target.value)}>
-                {[...new Set([saved.model, ...saved.models])].map((option) => (
-                  <option key={option}>{option}</option>
-                ))}
-              </select>
-            </Row>
-          </Group>
-          <div className="buttons">
-            <Button kind="main" disabled={!url.trim()} onPress={save}>Save and Test</Button>
-          </div>
-          <Group>
-            <Row kind="danger" title="Remove Service" onPress={() => void remove()} />
-          </Group>
-        </>
+      {isOwn(kind) && (
+        <Field label="Address">
+          <input type="url" value={url} autoComplete="off" onChange={(event) => setUrl(event.target.value)} />
+        </Field>
       )}
+      <Field label="Key" hint={saved.hasKey ? 'A key is saved. Leave this empty to keep it.' : undefined}>
+        <input type="password" value={key} autoComplete="off" onChange={(event) => setKey(event.target.value)} />
+      </Field>
+      <Field label="Model">
+        <select value={model} onChange={(event) => setModel(event.target.value)}>
+          {[...new Set([saved.model, ...saved.models])].map((option) => (
+            <option key={option}>{option}</option>
+          ))}
+        </select>
+      </Field>
+      {saved.seesPictures !== null && <p className="aside">{saved.seesPictures ? 'This model sees the screenshots.' : TEXT_ONLY}</p>}
+      <Key kind="main" disabled={!url.trim()} onPress={save}>Save and test</Key>
+      <section>
+        <h2>Remove</h2>
+        <p>Rawmote forgets this service and its key. The key stays valid at the service.</p>
+        <Key confirm="Tap again to remove" onPress={remove}>Remove {name}</Key>
+      </section>
     </Page>
   )
 }
