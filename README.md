@@ -2,4 +2,124 @@
 
 **Your devices. Your command. Anywhere.**
 
-A remote control for your own computer and the smart plug it hangs on: turn both on and off from your phone, wherever you are. Rawmote runs on a server at home.
+Rawmote is a remote control for your own computer and the plug it hangs on. It runs on a server at home and installs on your phone like an app. From anywhere in the world you can turn the computer on, unlock it with the fingerprint reader of your phone, and turn everything off again. If a download or a long job is still running, Rawmote watches the screen and switches the computer off once it is finished.
+
+![Four screens of the app: the computer is off, waking up, on, and finished with a job, with a countdown until it goes to sleep](docs/screens.png)
+
+## What it does
+
+- **Turns the computer on.** Rawmote switches the plug on, waits until it has power, and sends the wake signal from inside your home.
+- **Unlocks it with your phone.** Once the computer is up, the phone asks for your fingerprint and Windows signs you in. If you turn the computer on by hand, nothing changes: your PIN, password or fingerprint reader works as always.
+- **Turns it off.** Sleep, shut down, restart or lock. The plug goes off as well once the computer is really down, if you want that.
+- **Watches a job for you.** Describe what has to be finished, in your own words. Rawmote takes a screenshot every 15 minutes (or 5, 30 or 60), and a vision model behind OmniBridge decides whether the job is done. Then the computer goes to sleep or shuts down, and the plug follows. You get a notification and two minutes to say "Keep it on".
+- **Switches any plug that works in the Smart Life app**, directly over your home network and not through the cloud.
+
+## How it works
+
+```mermaid
+flowchart LR
+  phone["Phone"] -- "Tailscale, HTTPS" --> server["Rawmote on your server"]
+  server -- "wake signal" --> computer["Computer"]
+  computer -- "TLS, home network" --> server
+  server -- "home network" --> plug["Smart plug"]
+  server --> bridge["OmniBridge"]
+```
+
+A computer that is off cannot be reached over the internet. The server is always on and sits in the same network, so it sends the wake signal for you. The phone reaches the server through [Tailscale](https://tailscale.com), which means that no port has to be opened to the internet.
+
+[docs/design.md](docs/design.md) explains the parts and why they are built this way.
+
+## What you need
+
+- A server at home that is always on, with Docker and Tailscale
+- A phone with a fingerprint reader and Tailscale
+- A computer with Windows 10 or 11, connected **by cable**. Wake signals do not work over Wi-Fi.
+- Optional: a smart plug that works in the Smart Life app (Tuya), for example LSC Smart Connect
+- Optional, for watching jobs: OmniBridge, a self-hosted gateway to different models, or any other service with a chat-completions API
+
+## Setting it up
+
+### 1. The server
+
+```bash
+git clone https://github.com/JustinDCosta/Rawmote.git
+cd Rawmote
+cp .env.example .env
+```
+
+Put the address the phone will use into `.env`. `tailscale status` shows the name of your server. Then start Rawmote and let Tailscale put HTTPS in front of it:
+
+```bash
+docker compose up -d --build
+sudo tailscale serve --bg --https=8420 http://127.0.0.1:8420
+```
+
+Port 8421 has to be reachable from your computer in the home network. Do not forward any port on your router.
+
+### 2. The phone
+
+```bash
+docker compose exec rawmote python -m rawmote add-phone
+```
+
+This prints a link that works once. Open it on the phone, register your fingerprint, and install Rawmote from the browser menu ("Add to home screen"). Then switch on the notifications in the settings.
+
+### 3. The computer
+
+In Rawmote, open the settings and tap **Add a computer**. You get one command to paste into PowerShell. It installs a small Windows service, allows the network card to wake the computer, and offers to set up the fingerprint unlock.
+
+One thing has to be done by hand: enable **Wake on LAN** in the BIOS of the computer. It is often under Power or Advanced.
+
+### 4. The plug
+
+Add the plug in the **Smart Life** app first. Then tap **Add a plug** in Rawmote's settings, enter the user code from Smart Life and scan the QR code that appears. Rawmote fetches the key of the plug once and talks to the plug directly from then on.
+
+### 5. Watching jobs
+
+Create a key for Rawmote in OmniBridge and enter it under **OmniBridge** in the settings. Rawmote tests whether pictures really reach the model. If they do not, it reads the text on the screen itself and sends that. This is enough for most downloads and installers, but it misses everything that is not text, and small numbers inside progress bars.
+
+## Security
+
+- **Signing in** works with passkeys only. There is no password that could be guessed.
+- **Unlocking** needs a fresh fingerprint every time. The computer itself checks the signature of the phone, and only accepts phones you approved on that computer. The server just passes the messages on and cannot unlock anything on its own.
+- **Your Windows password** is needed for this, because Windows offers no other way to sign in from a distance. It is stored encrypted on the computer and nowhere else. An administrator of that computer can get at it, and so can somebody who takes the disk out, unless the disk is encrypted with BitLocker or device encryption. If that worries you, leave the fingerprint unlock off. Everything else works without it.
+- **The connection** between computer and server uses TLS with a pinned certificate. The install command contains the fingerprint of that certificate.
+- **Screenshots** are only taken while you let Rawmote watch something. They go to the model you configured. The server keeps the last four and deletes them when the watch is over.
+
+If the sign-in screen ever misbehaves, start Windows in Safe Mode, where the unlock part is not loaded, and uninstall Rawmote. Your PIN and password keep working in every case.
+
+## Good to know
+
+- **The plug is switched off late on purpose**: 20 seconds after a laptop has gone down, 90 seconds for computers without a battery, because Windows may still be finishing updates.
+- **Unsaved work is safe.** A normal shutdown stops when a program objects, and the app shows it. Shutting down a locked computer closes everything, so Rawmote asks first.
+- **A plug that cuts the power does not wake a laptop.** The laptop has a battery and needs the wake signal. The plug has to be on first, because most laptops ignore the signal when they run on battery. Rawmote does this in the right order.
+- **Smart App Control** has to be off in Windows 11, because Rawmote is not signed with a paid certificate.
+- The key of the plug comes from Tuya's servers through the QR sign-in that Tuya made for Home Assistant, with the public client ID of Home Assistant. Set `RAWMOTE_TUYA_CLIENT_ID` to use another one.
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `docker compose exec rawmote python -m rawmote add-phone` | Link for a new phone, also when you have lost the old one |
+| `docker compose exec rawmote python -m rawmote add-computer` | Install command for a computer |
+| `& "$env:ProgramFiles\Rawmote\RawmoteAgent.exe" unlock` | On the computer, as administrator: set up the fingerprint unlock, or let a new phone use it |
+| `& "$env:ProgramFiles\Rawmote\RawmoteAgent.exe" unlock off` | Switch it off and delete the stored password |
+
+Both `add-` commands accept `--hours` if one hour is too short. To remove Rawmote from the computer, uninstall it in the Windows settings like any other program.
+
+## Development
+
+| Folder | What is in it |
+| --- | --- |
+| `server/` | Python, FastAPI. Tests: `pytest` |
+| `web/` | The app: TypeScript, React, Vite. Tests: `npm test` |
+| `laptop/agent/` | The Windows service: C#, .NET Framework 4.8. Tests: `dotnet test ../agent.tests` |
+| `laptop/unlock/` | The part of the Windows sign-in screen: C++ |
+
+Everything, including the Windows programs, is built on Linux by the `Dockerfile`.
+
+## Credits
+
+Rawmote stands on [TinyTuya](https://github.com/jasonacox/tinytuya) for the plugs and follows Microsoft's [credential provider sample](https://github.com/microsoft/Windows-classic-samples) for the sign-in screen. [UpSnap](https://github.com/seriousm4x/UpSnap) and [PulseUnlock](https://github.com/MeisApps/pcbu-desktop) solve parts of the same problem and are worth a look. All licences are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+MIT licence, © 2026 Justin D'COSTA
