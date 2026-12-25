@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field
 
 from .auth import AuthError
 from .computers import NotConnected, Refused
+from .google import CODE_MINUTES
 from .plugs import PlugError
 from .services import KINDS, ServiceError
 from .smartlife import SmartLifeError
@@ -258,8 +259,7 @@ def build(rawmote: Rawmote) -> FastAPI:
 
     @app.post("/api/computers/{computer_id}/lock", dependencies=signed_in)
     async def lock(computer_id: str) -> None:
-        await computers.link(computer_id).ask("lock")
-        store.log("lock", f"{computers.get(computer_id)['name']} locked", computer_id)
+        await rawmote.lock(computer_id)
 
     # The fingerprint for unlocking is checked by the computer itself, not here: it picks
     # the challenge and knows which phones to accept. This server only carries the messages.
@@ -380,6 +380,21 @@ def build(rawmote: Rawmote) -> FastAPI:
     async def remove_service(service_id: str) -> None:
         services.remove(service_id)
         live.changed()
+
+    # Google Home ------------------------------------------------------------------------------
+
+    @app.get("/api/google", dependencies=signed_in)
+    async def google_home() -> dict[str, Any]:
+        return {"home": rawmote.google.view()}
+
+    @app.post("/api/google/code", dependencies=signed_in)
+    async def google_code() -> dict[str, Any]:
+        return {"code": auth.new_code("google", CODE_MINUTES), "minutes": CODE_MINUTES}
+
+    @app.delete("/api/google", dependencies=signed_in)
+    async def unlink_google() -> None:
+        rawmote.google.unlink()
+        store.log("phone", "No longer linked with Google Home")
 
     # Notifications ----------------------------------------------------------------------------
 

@@ -16,6 +16,10 @@ export interface Computer {
   plugId: string | null
   /** Whether the plug goes off once this computer is down. */
   cutPlug: boolean
+  /** Whether it goes on and off with its plug, whoever switches that. */
+  followPlug: boolean
+  /** Whether it may be shut down from afar while it is locked. */
+  forceLocked: boolean
   os: string | null
   version: string | null
   power: { sleep: 'standby' | 'hibernate' | 'none'; wake: boolean; fastStartup: boolean } | null

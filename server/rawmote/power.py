@@ -59,6 +59,9 @@ class Power:
         job = self.jobs.get(computer_id)
         return bool(job and not job["error"])
 
+    def is_going_up(self, computer_id: str) -> bool:
+        return self.busy(computer_id) and self.jobs[computer_id]["kind"] == "up"
+
     def _job(self, computer_id: str, **values: Any) -> None:
         self.jobs[computer_id] = {**self.jobs.get(computer_id, {}), **values}
         self.changed()

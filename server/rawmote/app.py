@@ -10,10 +10,11 @@ from typing import Any
 
 import uvicorn
 
-from . import __version__, link, web
+from . import __version__, google, link, web
 from .auth import Auth
 from .computers import Computers
 from .follow import Followers
+from .google import GoogleHome
 from .judge import Judge
 from .live import Live
 from .plugs import Driver, Plugs
@@ -50,6 +51,7 @@ class Rawmote:
         self.computers.on_connect += [self.watches.reconnected, self.power.came_up]
         self.computers.on_disconnect.append(self.power.went_down)
         self.followers = Followers(self)
+        self.google = GoogleHome(self)
         self._background: set[asyncio.Task[Any]] = set()
 
     def background(self, work: Coroutine[Any, Any, Any]) -> asyncio.Task[Any]:
@@ -77,6 +79,10 @@ class Rawmote:
             force = True
         cut = bool(computer["cut_plug"]) if cut_plug is None else cut_plug
         return self.power.start(computer_id, self.power.down(computer_id, action, cut_plug=cut, force=force))
+
+    async def lock(self, computer_id: str) -> None:
+        await self.computers.link(computer_id).ask("lock")
+        self.store.log("lock", f"{self.computers.get(computer_id)['name']} locked", computer_id)
 
     async def report(self, computer_id: str, work: asyncio.Future[bool]) -> None:
         """Whoever did not use the app does not see what went wrong, so tell their phone."""
@@ -147,11 +153,17 @@ class Rawmote:
                 **shared,
             )
         )
+        sides = [phone_side, computer_side]
         log.info("App on http://%s:%s, computers connect to %s", *self.settings.web_bind, self.settings.link_url)
-        servers = [asyncio.create_task(phone_side.serve()), asyncio.create_task(computer_side.serve())]
-        # Either one ending (Ctrl+C, a taken port) ends both.
+        if self.settings.public_url:
+            config = uvicorn.Config(google.build(self), *self.settings.public_bind, limit_concurrency=32, **shared)
+            sides.append(uvicorn.Server(config))
+            log.info("Google Home on http://%s:%s, reachable as %s", *self.settings.public_bind, self.settings.public_url)
+        servers = [asyncio.create_task(side.serve()) for side in sides]
+        # Any of them ending (Ctrl+C, a taken port) ends all.
         await asyncio.wait(servers, return_when=asyncio.FIRST_COMPLETED)
-        phone_side.should_exit = computer_side.should_exit = True
+        for side in sides:
+            side.should_exit = True
         await asyncio.gather(*servers)
         for task in tuple(self._background):
             task.cancel()

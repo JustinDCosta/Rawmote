@@ -21,15 +21,16 @@ Rawmote does not show or control the screen from a distance. Remote desktop prog
 ## The parts
 
 ```text
-phone ── Tailscale ── 127.0.0.1:8420 ┐
-                                     ├ server ── wake signal, plug, models
-computer ── home network ───── :8421 ┘
+phone ── Tailscale ──── 127.0.0.1:8420 ┐
+computer ── home network ─────── :8421 ├ server ── wake signal, plug, models
+Google Home ── Funnel ─ 127.0.0.1:8422 ┘ (optional)
 ```
 
-**The server** (`server/`) is one Python process with a SQLite database. It listens in two places:
+**The server** (`server/`) is one Python process with a SQLite database. It listens in two places, or in three if Google Home is linked:
 
 - `127.0.0.1:8420` serves the app and its interface. Tailscale puts HTTPS in front of it. Browsers only allow passkeys and installable apps on such a secure address.
 - `:8421` is for computers in the home network. It speaks TLS with a certificate the server made itself. The install command contains the fingerprint of the key, so the first contact is protected too.
+- `127.0.0.1:8422` is a separate small web app for Google Home. It is the only part that is ever open to the internet, and it does not exist unless a public address is configured.
 
 **The app** (`web/`) shows a snapshot of everything, which the server pushes over a WebSocket after each change. It holds no state of its own that could disagree with the server.
 
@@ -76,6 +77,12 @@ The polite way has to be requested from inside the session of the user. When a s
 The plug is switched off once the computer is really gone. The agent says goodbye when Windows shuts down or sleeps, and after that Rawmote waits 20 seconds, or 90 seconds for computers without a battery.
 
 Some laptops have no classic sleep (S3) any more but only Modern Standby, from which the wake signal is not reliable. Rawmote uses hibernation there.
+
+## Voice control
+
+**Following the plug.** Smart Life plugs work in Google Home already. If a computer follows its plug, Rawmote reads the state of the plug every five seconds. When it changes and Rawmote did not change it, the computer is woken or shut down. This needs no account, no public address and no code that knows about Google, and it works with everything else that can switch the plug. The price is the order: the plug goes off first, so the computer needs a battery. Somebody who only wanted to stop charging sees a countdown of 30 seconds on the computer and can stop it.
+
+**Google Home.** The second way is a cloud-to-cloud integration. Google sends commands to the server, which starts the same steps as the buttons in the app. Google expects an answer within seconds, but waking a computer takes longer. Rawmote therefore answers once the work has started and sends a notification if it fails later. Linking uses OAuth as Google requires it. The page that allows the link asks for a one-time code instead of a fingerprint, because passkeys belong to the address of the app and the page has another one.
 
 ## Watching a job
 

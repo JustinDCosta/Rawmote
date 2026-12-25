@@ -84,6 +84,36 @@ class Auth:
             )
         )
 
+    # Keys for things without a fingerprint, such as Google Home --------------
+
+    def new_key(self, kind: str, label: str, minutes: float | None = None) -> str:
+        """Create a key that works for as long as given, or until it is dropped. Only its hash is stored."""
+        key, now = secrets.token_urlsafe(32), time.time()
+        self.store.run("DELETE FROM keys WHERE expires_at < ?", now)
+        expires_at = now + minutes * 60 if minutes else None
+        self.store.insert(
+            "keys", id=secrets.token_hex(8), key_hash=digest(key), kind=kind, label=label, created_at=now, expires_at=expires_at
+        )
+        return key
+
+    def key(self, key: str, kind: str) -> dict[str, Any] | None:
+        now = time.time()
+        row = self.store.one("SELECT * FROM keys WHERE key_hash = ? AND kind = ?", digest(key), kind)
+        if not row or (row["expires_at"] and row["expires_at"] < now):
+            return None
+        if now - (row["used_at"] or 0) > 3600:
+            self.store.update("keys", row["id"], used_at=now)
+        return row
+
+    def keys(self, kind: str) -> list[dict[str, Any]]:
+        return self.store.all("SELECT id, label, created_at, used_at FROM keys WHERE kind = ? ORDER BY created_at", kind)
+
+    def drop_key(self, key_id: str) -> bool:
+        return bool(self.store.run("DELETE FROM keys WHERE id = ?", key_id))
+
+    def drop_keys(self, kind: str, label: str | None = None) -> None:
+        self.store.run("DELETE FROM keys WHERE kind = ? AND label = coalesce(?, label)", kind, label)
+
     # Challenges -------------------------------------------------------------
 
     def _remember(self, challenge: bytes) -> str:

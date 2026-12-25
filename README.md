@@ -12,6 +12,7 @@ Rawmote is a remote control for your own computer and the plug it hangs on. It r
 - **Unlocks it with your phone.** Once the computer is up, the phone asks for your fingerprint and Windows signs you in. If you turn the computer on by hand, nothing changes: your PIN, password or fingerprint reader works as always.
 - **Turns it off.** Sleep, shut down, restart or lock. The plug goes off as well once the computer is really down, if you want that.
 - **Watches a job for you.** Describe what has to be finished, in your own words. Rawmote takes a screenshot every 15 minutes (or 5, 30 or 60), and a model that can see decides whether the job is done. Free ones from Google, Groq and OpenRouter work, and so do your own OmniBridge or Ollama. Then the computer goes to sleep or shuts down, and the plug follows. You get a notification and two minutes to say "Keep It On".
+- **Listens to Google Home.** "Turn on Laptop" turns on the plug and the computer, "Turn off Laptop" shuts it down. Phrases of your own work too, such as "Let's get to work".
 - **Switches any plug that works in the Smart Life app**, directly over your home network and not through the cloud.
 - **Looks the way you like.** Light, dark or like the rest of the phone, in eight colours. Each phone has its own look.
 
@@ -89,12 +90,43 @@ Open **Screen Reading** in the settings and add at least one service. If you add
 
 Rawmote picks a suitable model and tests with a picture whether the model really sees. If it does not, Rawmote reads the text on the screen itself and sends that. This is enough for most downloads and installers, but it misses everything that is not text, and small numbers inside progress bars.
 
+### 6. Voice control
+
+There are two ways. The first one takes three minutes and is enough for turning things on and off.
+
+#### With the plug
+
+1. In the Google Home app, link your **Smart Life** account and rename the plug to what you want to say, for example "Laptop".
+2. In Rawmote's settings, under **Voice Control**, switch on **Follow the Plug**.
+
+"Turn on Laptop" now switches the plug on. Rawmote notices this within a few seconds and wakes the computer. "Turn off Laptop" switches the plug off, and Rawmote shuts the computer down. An automation in the Google Home app does the same with words of your own.
+
+This way is only offered for computers with a battery. Without one, the power would be gone before Windows could shut down.
+
+#### More commands with Google Home
+
+Rawmote can also be a service of its own in Google Home. Then you can let the computer sleep, restart or lock by voice and ask whether it is on, and it is shut down before the plug goes off. For this, Google's servers have to reach yours. Put a public address into `.env`:
+
+```bash
+RAWMOTE_PUBLIC_URL=https://server.your-tailnet.ts.net:8443/rawmote
+```
+
+Restart Rawmote and let [Tailscale Funnel](https://tailscale.com/kb/1223/funnel) open this address to the internet:
+
+```bash
+docker compose up -d
+sudo tailscale funnel --bg --https=8443 --set-path=/rawmote http://127.0.0.1:8422
+```
+
+The app shows the remaining steps under **Voice Control**, **Google Home**. You need a free project in Google's console, which only you can use.
+
 ## Security
 
 - **Signing in** works with passkeys only. There is no password that could be guessed.
 - **Unlocking** needs a fresh fingerprint every time. The computer itself checks the signature of the phone, and only accepts phones you approved on that computer. The server just passes the messages on and cannot unlock anything on its own.
 - **Your Windows password** is needed for this, because Windows offers no other way to sign in from a distance. It is stored encrypted on the computer and nowhere else. An administrator of that computer can get at it, and so can somebody who takes the disk out, unless the disk is encrypted with BitLocker or device encryption. If that worries you, leave the fingerprint unlock off. Everything else works without it.
 - **The connection** between computer and server uses TLS with a pinned certificate. The install command contains the fingerprint of that certificate.
+- **Google Home**, if you link it, can turn computers on and off, lock them and see whether they are on. It cannot unlock them. Only three addresses are open to the internet for this: a page that asks for a code from the app, and two that Google's servers use with a token. The app itself stays inside your Tailscale network. Without `RAWMOTE_PUBLIC_URL` nothing is open at all.
 - **Screenshots** are only taken while you let Rawmote watch something. They go to the model service you chose. The server keeps the last four and deletes them when the watch is over.
 
 If the sign-in screen ever misbehaves, start Windows in Safe Mode, where the unlock part is not loaded, and uninstall Rawmote. Your PIN and password keep working in every case.
@@ -102,7 +134,7 @@ If the sign-in screen ever misbehaves, start Windows in Safe Mode, where the unl
 ## Good to know
 
 - **The plug is switched off late on purpose**: 20 seconds after a laptop has gone down, 90 seconds for computers without a battery, because Windows may still be finishing updates.
-- **Unsaved work is safe.** A normal shutdown stops when a program objects, and the app shows it. Shutting down a locked computer closes everything, so Rawmote asks first.
+- **Unsaved work is safe.** A normal shutdown stops when a program objects, and the app shows it. Shutting down a locked computer closes everything, so Rawmote asks first. After a voice command it asks with a notification, unless you allow it under **Voice Control**.
 - **A plug that cuts the power does not wake a laptop.** The laptop has a battery and needs the wake signal. The plug has to be on first, because most laptops ignore the signal when they run on battery. Rawmote does this in the right order.
 - **Smart App Control** has to be off in Windows 11, because Rawmote is not signed with a paid certificate.
 - The key of the plug comes from Tuya's servers through the QR sign-in that Tuya made for Home Assistant, with the public client ID of Home Assistant. Set `RAWMOTE_TUYA_CLIENT_ID` to use another one.

@@ -26,6 +26,10 @@ CREATE TABLE IF NOT EXISTS sessions (
 CREATE TABLE IF NOT EXISTS codes (
     code_hash TEXT PRIMARY KEY, purpose TEXT NOT NULL, expires_at REAL NOT NULL
 );
+CREATE TABLE IF NOT EXISTS keys (
+    id TEXT PRIMARY KEY, key_hash TEXT NOT NULL UNIQUE, kind TEXT NOT NULL, label TEXT NOT NULL,
+    created_at REAL NOT NULL, used_at REAL, expires_at REAL
+);
 CREATE TABLE IF NOT EXISTS plugs (
     id TEXT PRIMARY KEY, name TEXT NOT NULL, device_id TEXT NOT NULL UNIQUE,
     local_key TEXT NOT NULL, address TEXT, version TEXT, created_at REAL NOT NULL
