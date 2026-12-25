@@ -34,7 +34,7 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 
-PROGRAM_FILES = ("RawmoteAgent.exe", "uninstall.ps1")
+PROGRAM_FILES = ("RawmoteAgent.exe", "RawmoteUnlock.dll", "uninstall.ps1")
 EXPIRED = "\ufeffWrite-Host 'This install command has expired. Make a new one in Rawmote.' -ForegroundColor Yellow\r\n"
 
 

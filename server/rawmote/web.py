@@ -21,6 +21,8 @@ from .smartlife import SmartLifeError
 if TYPE_CHECKING:
     from .app import Rawmote
 
+UNLOCK_SECONDS = 45
+
 
 class Code(BaseModel):
     code: str = Field(max_length=40)
@@ -251,6 +253,36 @@ def build(rawmote: Rawmote) -> FastAPI:
     async def lock(computer_id: str) -> None:
         await computers.link(computer_id).ask("lock")
         store.log("lock", f"{computers.get(computer_id)['name']} locked", computer_id)
+
+    # The fingerprint for unlocking is checked by the computer itself, not here: it picks
+    # the challenge and knows which phones to accept. This server only carries the messages.
+    @app.post("/api/computers/{computer_id}/unlock/begin", dependencies=signed_in)
+    async def begin_unlock(computer_id: str, session: dict = Depends(phone)) -> dict[str, Any]:
+        answer = await computers.link(computer_id).ask("unlock_begin")
+        mine = session["passkey_id"]
+        if mine not in answer["keys"]:
+            name = computers.get(computer_id)["name"]
+            raise Refused(f"{name} does not know this phone yet. The settings of {name} show how to set up unlocking.")
+        return {
+            "challenge": answer["challenge"],
+            "rpId": rawmote.settings.rp_id,
+            "allowCredentials": [{"type": "public-key", "id": mine}],
+            "userVerification": "required",
+            "timeout": 60000,
+        }
+
+    @app.post("/api/computers/{computer_id}/unlock", dependencies=signed_in)
+    async def unlock(computer_id: str, body: dict[str, Any]) -> None:
+        response = body.get("response", {})
+        await computers.link(computer_id).ask(
+            "unlock",
+            timeout=UNLOCK_SECONDS,
+            key=str(body.get("id", "")),
+            clientData=str(response.get("clientDataJSON", "")),
+            authenticatorData=str(response.get("authenticatorData", "")),
+            signature=str(response.get("signature", "")),
+        )
+        store.log("unlock", f"{computers.get(computer_id)['name']} unlocked from a phone", computer_id)
 
     # Watching ------------------------------------------------------------------------
 

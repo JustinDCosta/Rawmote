@@ -89,6 +89,7 @@ def settings(tmp_path: Path) -> Settings:
     for folder in (laptop, web / "assets"):
         folder.mkdir(parents=True)
     (laptop / "RawmoteAgent.exe").write_bytes(b"agent")
+    (laptop / "RawmoteUnlock.dll").write_bytes(b"unlock")
     (laptop / "uninstall.ps1").write_text("# uninstall")
     (laptop / "install.ps1").write_text("server=@SERVER@ pin=@PIN@ print=@FINGERPRINT@ code=@CODE@ exe=@HASH:RawmoteAgent.exe@")
     (web / "index.html").write_text("<!doctype html><title>Rawmote</title>")
