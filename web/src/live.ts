@@ -16,6 +16,7 @@ export function useLive(): { state: Snapshot | null; connected: boolean } {
     let socket: WebSocket | null = null
     let retry = 0
     let wait = 500
+    let version = ''
 
     const connect = () => {
       clearTimeout(retry)
@@ -26,7 +27,11 @@ export function useLive(): { state: Snapshot | null; connected: boolean } {
       mine.onmessage = (event) => {
         wait = 500
         setConnected(true)
-        setState(JSON.parse(event.data))
+        const next: Snapshot = JSON.parse(event.data)
+        // The server was updated in the meantime, and this app with it.
+        if (version && next.version !== version) return location.reload()
+        version = next.version
+        setState(next)
       }
       mine.onclose = (event) => {
         if (socket !== mine) return

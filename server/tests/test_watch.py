@@ -3,7 +3,8 @@ import asyncio
 import pytest
 from conftest import eventually
 
-from rawmote.bridge import BridgeError, Verdict
+from rawmote.judge import Verdict
+from rawmote.services import ServiceError
 
 WORKING = Verdict("working", "Steam at 62 %", "text")
 FINISHED = Verdict("finished", "Steam says Forza is ready to play", "text")
@@ -27,7 +28,7 @@ class Judge:
 @pytest.fixture
 def judge(rawmote):
     def use(*verdicts):
-        rawmote.bridge.judge = judge = Judge(*verdicts)
+        rawmote.judge.decide = judge = Judge(*verdicts)
         return judge
 
     return use
@@ -130,7 +131,7 @@ async def test_keep_it_on_from_the_computer(rawmote, computer, judge):
 
 
 async def test_a_silent_model_never_powers_anything_down(rawmote, computer, judge):
-    judge(BridgeError("The bridge is not answering."))
+    judge(ServiceError("Groq is not answering."))
     await computer.connect()
     watch_id = await begin(rawmote, computer)
     for count in range(1, 5):

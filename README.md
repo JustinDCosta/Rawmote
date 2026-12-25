@@ -11,7 +11,7 @@ Rawmote is a remote control for your own computer and the plug it hangs on. It r
 - **Turns the computer on.** Rawmote switches the plug on, waits until it has power, and sends the wake signal from inside your home.
 - **Unlocks it with your phone.** Once the computer is up, the phone asks for your fingerprint and Windows signs you in. If you turn the computer on by hand, nothing changes: your PIN, password or fingerprint reader works as always.
 - **Turns it off.** Sleep, shut down, restart or lock. The plug goes off as well once the computer is really down, if you want that.
-- **Watches a job for you.** Describe what has to be finished, in your own words. Rawmote takes a screenshot every 15 minutes (or 5, 30 or 60), and a vision model behind OmniBridge decides whether the job is done. Then the computer goes to sleep or shuts down, and the plug follows. You get a notification and two minutes to say "Keep It On".
+- **Watches a job for you.** Describe what has to be finished, in your own words. Rawmote takes a screenshot every 15 minutes (or 5, 30 or 60), and a model that can see decides whether the job is done. Free ones from Google, Groq and OpenRouter work, and so do your own OmniBridge or Ollama. Then the computer goes to sleep or shuts down, and the plug follows. You get a notification and two minutes to say "Keep It On".
 - **Switches any plug that works in the Smart Life app**, directly over your home network and not through the cloud.
 - **Looks the way you like.** Light, dark or like the rest of the phone, in eight colours. Each phone has its own look.
 
@@ -23,7 +23,7 @@ flowchart LR
   server -- "wake signal" --> computer["Computer"]
   computer -- "TLS, home network" --> server
   server -- "home network" --> plug["Smart plug"]
-  server --> bridge["OmniBridge"]
+  server -- "screenshots, while it waits for a job" --> model["Model that can see"]
 ```
 
 A computer that is off cannot be reached over the internet. The server is always on and sits in the same network, so it sends the wake signal for you. The phone reaches the server through [Tailscale](https://tailscale.com), which means that no port has to be opened to the internet.
@@ -36,7 +36,7 @@ A computer that is off cannot be reached over the internet. The server is always
 - A phone with a fingerprint reader and Tailscale
 - A computer with Windows 10 or 11, connected **by cable**. Wake signals do not work over Wi-Fi.
 - Optional: a smart plug that works in the Smart Life app (Tuya), for example LSC Smart Connect
-- Optional, for watching jobs: OmniBridge, a self-hosted gateway to different models, or any other service with a chat-completions API
+- Optional, for watching jobs: a free key from Google AI Studio, Groq or OpenRouter, or a model of your own
 
 ## Setting it up
 
@@ -77,7 +77,17 @@ Add the plug in the **Smart Life** app first. Then tap **Add Plug** in Rawmote's
 
 ### 5. Watching jobs
 
-Create a key for Rawmote in OmniBridge and enter it under **Screen Reading** in the settings. Rawmote tests whether pictures really reach the model. If they do not, it reads the text on the screen itself and sends that. This is enough for most downloads and installers, but it misses everything that is not text, and small numbers inside progress bars.
+Open **Screen Reading** in the settings and add at least one service. If you add several, you choose which one is asked first, and the others step in when it does not answer.
+
+| Service | What is free (December 2026) | Good to know |
+| --- | --- | --- |
+| [Google AI Studio](https://aistudio.google.com/apikey) | The Flash models, about ten questions a minute | The best choice for most. In the EEA, Switzerland and the UK, Google does not use what it is shown to improve its products |
+| [Groq](https://console.groq.com/keys) | One model that sees, about 100 questions a day | Very fast. Three pictures at a time |
+| [OpenRouter](https://openrouter.ai/settings/keys) | Several models that see, 50 questions a day | Some makers keep what they are shown |
+| OmniBridge | Depends on what is behind it | Your own gateway to different models |
+| Other address | Everything, if the model runs at home | [Ollama](https://ollama.com), or anything else with a chat-completions API |
+
+Rawmote picks a suitable model and tests with a picture whether the model really sees. If it does not, Rawmote reads the text on the screen itself and sends that. This is enough for most downloads and installers, but it misses everything that is not text, and small numbers inside progress bars.
 
 ## Security
 
@@ -85,7 +95,7 @@ Create a key for Rawmote in OmniBridge and enter it under **Screen Reading** in 
 - **Unlocking** needs a fresh fingerprint every time. The computer itself checks the signature of the phone, and only accepts phones you approved on that computer. The server just passes the messages on and cannot unlock anything on its own.
 - **Your Windows password** is needed for this, because Windows offers no other way to sign in from a distance. It is stored encrypted on the computer and nowhere else. An administrator of that computer can get at it, and so can somebody who takes the disk out, unless the disk is encrypted with BitLocker or device encryption. If that worries you, leave the fingerprint unlock off. Everything else works without it.
 - **The connection** between computer and server uses TLS with a pinned certificate. The install command contains the fingerprint of that certificate.
-- **Screenshots** are only taken while you let Rawmote watch something. They go to the model you configured. The server keeps the last four and deletes them when the watch is over.
+- **Screenshots** are only taken while you let Rawmote watch something. They go to the model service you chose. The server keeps the last four and deletes them when the watch is over.
 
 If the sign-in screen ever misbehaves, start Windows in Safe Mode, where the unlock part is not loaded, and uninstall Rawmote. Your PIN and password keep working in every case.
 

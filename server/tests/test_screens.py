@@ -27,6 +27,15 @@ def test_text_is_read_from_light_and_dark_windows(ink, ground):
     assert screens.read_text(screenshot(ink, ground)).splitlines() == WINDOW
 
 
+def test_the_last_screens_share_a_picture_if_there_are_too_many():
+    shots = [screenshot("black", "white"), screenshot("black", "white"), screenshot("black", "white", width=1600)]
+    assert screens.fit(shots, 3) == shots
+    first, shared = screens.fit(shots, 2)
+    assert first == shots[0]
+    with Image.open(io.BytesIO(shared)) as image:
+        assert image.size == (2880, 720)
+
+
 def test_big_screens_are_made_smaller_and_small_ones_left_alone():
     small, big = screenshot("black", "white"), screenshot("black", "white", width=3840)
     assert screens.shrink(small) == small

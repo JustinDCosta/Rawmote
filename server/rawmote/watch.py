@@ -15,10 +15,11 @@ from pathlib import Path
 from typing import Any
 
 from . import screens
-from .bridge import Bridge, BridgeError, Verdict
 from .computers import Computers, NotConnected, Refused
+from .judge import Judge, Verdict
 from .power import Power
 from .push import Push
+from .services import ServiceError
 from .store import Store
 
 log = logging.getLogger(__name__)
@@ -38,7 +39,7 @@ class Watches:
         store: Store,
         computers: Computers,
         power: Power,
-        bridge: Bridge,
+        judge: Judge,
         push: Push,
         shots_dir: Path,
         changed: Callable[[], None],
@@ -46,7 +47,7 @@ class Watches:
         self.store = store
         self.computers = computers
         self.power = power
-        self.bridge = bridge
+        self.judge = judge
         self.push = push
         self.shots_dir = shots_dir
         self.changed = changed
@@ -190,12 +191,12 @@ class Watches:
             shots = [base64.b64decode(screen) for screen in answer["screens"]]
             last = self.store.one("SELECT seen FROM checks WHERE watch_id = ? ORDER BY id DESC", watch["id"])
             minutes = int((time.time() - watch["started_at"]) / 60)
-            verdict = await self.bridge.judge(watch["goal"], shots, minutes, last["seen"] if last else None)
+            verdict = await self.judge.decide(watch["goal"], shots, minutes, last["seen"] if last else None)
         except NotConnected:
             verdict = Verdict("gone", "Not connected")
         except Refused as error:
             verdict = Verdict("blind", str(error))
-        except BridgeError as error:
+        except ServiceError as error:
             verdict = Verdict("no_answer", str(error))
         names = await asyncio.to_thread(self._keep_shots, watch["id"], shots)
         self.store.insert(

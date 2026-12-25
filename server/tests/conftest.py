@@ -6,7 +6,9 @@ import io
 from pathlib import Path
 from typing import Any
 
+import httpx
 import pytest
+from fakemodels import NUMBER, FakeModels
 from PIL import Image
 from softkey import SoftKey
 
@@ -14,6 +16,7 @@ from rawmote.app import Rawmote
 from rawmote.computers import Link
 from rawmote.plugs import PlugError
 from rawmote.power import Power
+from rawmote.services import Services
 from rawmote.settings import Settings
 from rawmote.watch import Watches
 
@@ -134,6 +137,19 @@ def rawmote(settings: Settings, plug: FakePlug) -> Rawmote:
     app.notes = []
     app.push.send = note
     return app
+
+
+@pytest.fixture
+def models(monkeypatch: pytest.MonkeyPatch) -> FakeModels:
+    monkeypatch.setattr("rawmote.services.secrets.randbelow", lambda _: int(NUMBER) - 1000)
+    return FakeModels()
+
+
+@pytest.fixture
+def services(rawmote: Rawmote, models: FakeModels) -> Services:
+    """The list of services, with everything on the internet replaced by `models`."""
+    rawmote.services._transport = httpx.MockTransport(models)
+    return rawmote.services
 
 
 @pytest.fixture

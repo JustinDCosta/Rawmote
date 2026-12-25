@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
 from rawmote import web
-from rawmote.bridge import Verdict
+from rawmote.judge import Verdict
 
 
 @pytest.fixture
@@ -111,18 +111,18 @@ async def test_a_phone_the_computer_does_not_know_is_told_what_to_do(phone, comp
     assert "does not know this phone yet" in answer.json()["detail"]
 
 
-async def test_watching_needs_the_bridge(phone, rawmote, computer):
+async def test_watching_needs_a_model(phone, rawmote, computer):
     await computer.connect()
     answer = await phone.post(f"/api/computers/{computer.id}/watch", json={})
-    assert answer.json()["detail"] == "Connect OmniBridge in the settings first."
+    assert answer.json()["detail"] == "Choose a model in the settings first, under Screen Reading."
 
 
-async def test_a_watch_from_start_to_screenshot(phone, rawmote, computer):
+async def test_a_watch_from_start_to_screenshot(phone, rawmote, computer, services):
     async def judge(*_):
         return Verdict("working", "Steam at 62 %", "text")
 
-    rawmote.bridge.configure(key="k")
-    rawmote.bridge.judge = judge
+    await services.add("groq", "good")
+    rawmote.judge.decide = judge
     await computer.connect()
     watch_id = (await phone.post(f"/api/computers/{computer.id}/watch", json={"goal": "Forza"})).json()["id"]
     await eventually(lambda: rawmote.snapshot()["computers"][0]["watch"]["checks"])
@@ -178,18 +178,31 @@ async def test_the_switch_in_the_app_stops_the_countdown(phone, rawmote, compute
     ]
 
 
-async def test_a_bad_bridge_address_changes_nothing(phone, rawmote):
-    rawmote.bridge.configure(url="http://good.test", key="good")
-    rawmote.bridge._transport = httpx.MockTransport(lambda _: httpx.Response(401))
-    answer = await phone.patch("/api/bridge", json={"key": "bad"})
-    assert answer.json()["detail"] == "That key was not accepted."
-    assert rawmote.bridge.config["key"] == "good"
+async def test_model_services_from_the_app(phone, services):
+    assert [offer["kind"] for offer in (await phone.get("/api/services/offers")).json()][:2] == ["google", "groq"]
+    added = (await phone.post("/api/services", json={"kind": "groq", "key": "good"})).json()
+    other = (await phone.post("/api/services", json={"kind": "other", "key": "good", "url": "box.test"})).json()
+    path = f"/api/services/{added['id']}"
+    assert (await phone.get(path)).json() == added
+
+    answer = await phone.patch(path, json={"key": "bad"})
+    assert (answer.status_code, answer.json()["detail"]) == (502, "Groq did not accept the key.")
+    assert (await phone.patch(path, json={"model": "blind"})).json()["seesPictures"] is False
+
+    await phone.post(f"/api/services/{other['id']}/first")
+    shown = (await phone.get("/api/state")).json()["services"]
+    assert [(service["name"], service["model"]) for service in shown] == [("box.test", "seeing"), ("Groq", "blind")]
+    await phone.delete(path)
+    assert len(services.all()) == 1
+    assert (await phone.get(path)).status_code == 404
+    assert (await phone.post("/api/services", json={"kind": "nonsense"})).status_code == 422
 
 
-async def test_secrets_never_reach_the_app(phone, rawmote, computer, plugged):
-    rawmote.bridge.configure(key="the-key-of-the-bridge")
-    text = (await phone.get("/api/state")).text
-    assert "the-key-of-the-bridge" not in text
+async def test_secrets_never_reach_the_app(phone, rawmote, computer, plugged, services, models):
+    models.key = "the-key-of-the-service"
+    service_id = await services.add("groq", models.key)
+    text = (await phone.get("/api/state")).text + (await phone.get(f"/api/services/{service_id}")).text
+    assert "the-key-of-the-service" not in text
     assert "0123456789abcdef" not in text
     assert "token" not in text
 

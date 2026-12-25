@@ -22,7 +22,7 @@ Rawmote does not show or control the screen from a distance. Remote desktop prog
 
 ```text
 phone ── Tailscale ── 127.0.0.1:8420 ┐
-                                     ├ server ── wake signal, plug, OmniBridge
+                                     ├ server ── wake signal, plug, models
 computer ── home network ───── :8421 ┘
 ```
 
@@ -86,7 +86,9 @@ Every look is one screenshot of each monitor plus the question whether the goal 
 - **Stuck** sends a notification, for example when an installer waits for an answer.
 - If the model does not answer, nothing is switched off.
 
-Not every bridge passes pictures on, and some do not say so. Rawmote finds out by sending a picture of a random number and asking for the number. If the answer is wrong, it reads the screen with Tesseract and sends the text instead.
+The model comes from a list of services that are asked in order. All of them speak the chat-completions format, so a service is little more than an address, a key and a few names of models worth trying. These names change every few months. Rawmote therefore looks at the service's own list first and picks the best match from it.
+
+Not every model takes pictures, not every gateway passes them on, and some do not say so. Rawmote finds out by sending a picture of a random number and asking for the number. If the answer is wrong, it reads the screen with Tesseract and sends the text instead.
 
 Text on the screen could try to influence the model. All it can achieve is that the computer goes to sleep too early or stays on: the answer is reduced to one of the four words and a short sentence to display.
 

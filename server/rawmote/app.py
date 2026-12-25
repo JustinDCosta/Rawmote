@@ -12,12 +12,13 @@ import uvicorn
 
 from . import __version__, link, web
 from .auth import Auth
-from .bridge import Bridge
 from .computers import Computers
+from .judge import Judge
 from .live import Live
 from .plugs import Driver, Plugs
 from .power import Power
 from .push import Push
+from .services import Services
 from .settings import Settings
 from .smartlife import SmartLife
 from .store import Store
@@ -37,10 +38,11 @@ class Rawmote:
         self.computers = Computers(self.store, self.live.changed)
         self.plugs = Plugs(self.store, self.live.changed, plug_driver)
         self.power = Power(self.computers, self.plugs, settings.broadcast, self.live.changed)
-        self.bridge = Bridge(self.store, settings.bridge_url)
+        self.services = Services(self.store, settings.bridge_url)
+        self.judge = Judge(self.services)
         self.smart_life = SmartLife()
         self.watches = Watches(
-            self.store, self.computers, self.power, self.bridge, self.push, settings.data_dir / "shots", self.live.changed
+            self.store, self.computers, self.power, self.judge, self.push, settings.data_dir / "shots", self.live.changed
         )
         self.live.snapshot = self.snapshot
         self.power.on_ready = self._tell_it_is_up
@@ -62,7 +64,7 @@ class Rawmote:
                 for row in self.computers.all()
             ],
             "plugs": [self.plugs.view(row) for row in self.plugs.all()],
-            "bridge": self.bridge.view(),
+            "services": [self.services.view(service) for service in self.services.all()],
         }
 
     def install_command(self, minutes: float) -> str:
