@@ -8,25 +8,21 @@ fingerprint, so nobody else on the network can pose as this server.
 from __future__ import annotations
 
 import base64
-import datetime
 import hashlib
-import ipaddress
 import logging
-import os
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
-from cryptography.hazmat.primitives.asymmetric import rsa
-from cryptography.x509.oid import NameOID
 from fastapi import Depends, FastAPI, Header, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, PlainTextResponse
 from pydantic import BaseModel, Field
 from webauthn.helpers import bytes_to_base64url, decode_credential_public_key
 from webauthn.helpers.decode_credential_public_key import DecodedEC2PublicKey
 
+from . import certificates
 from .computers import Link
 
 if TYPE_CHECKING:
@@ -47,27 +43,7 @@ class Certificate:
 
 
 def certificate(folder: Path, address: str) -> Certificate:
-    """Load this server's certificate, creating it on the first start."""
-    cert_file, key_file = folder / "link-cert.pem", folder / "link-key.pem"
-    if not (cert_file.exists() and key_file.exists()):
-        folder.mkdir(parents=True, exist_ok=True)
-        key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
-        name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "Rawmote")])
-        now = datetime.datetime.now(datetime.UTC)
-        cert = (
-            x509.CertificateBuilder()
-            .subject_name(name)
-            .issuer_name(name)
-            .public_key(key.public_key())
-            .serial_number(x509.random_serial_number())
-            .not_valid_before(now - datetime.timedelta(days=1))
-            .not_valid_after(now + datetime.timedelta(days=365 * 20))
-            .add_extension(x509.SubjectAlternativeName([x509.IPAddress(ipaddress.ip_address(address))]), critical=False)
-            .sign(key, hashes.SHA256())
-        )
-        with os.fdopen(os.open(key_file, os.O_CREAT | os.O_WRONLY | os.O_TRUNC, 0o600), "wb") as out:
-            out.write(key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()))
-        cert_file.write_bytes(cert.public_bytes(serialization.Encoding.PEM))
+    cert_file, key_file = certificates.own(folder, "link", address)
     cert = x509.load_pem_x509_certificate(cert_file.read_bytes())
     public = cert.public_key().public_bytes(serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo)
     return Certificate(

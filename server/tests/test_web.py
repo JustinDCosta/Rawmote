@@ -33,7 +33,15 @@ async def phone(rawmote, client, key):
 
 async def test_nothing_works_without_signing_in(client, rawmote):
     app = web.build(rawmote)
-    public = {"/api/health", "/api/hello", "/api/phones/begin", "/api/sign-in/begin", "/api/sign-in", "/{path:path}"}
+    public = {
+        "/api/health",
+        "/api/hello",
+        "/api/phones/begin",
+        "/api/sign-in/begin",
+        "/api/sign-in",
+        "/api/widget/rawmote.apk",
+        "/{path:path}",
+    }
     tried = 0
     for route in app.routes:
         for method in getattr(route, "methods", None) or ():
@@ -54,7 +62,8 @@ async def test_every_changing_route_checks_the_session(rawmote):
     for route in web.build(rawmote).routes:
         methods = getattr(route, "methods", None) or set()
         if methods & {"POST", "PATCH", "DELETE"} and route.path not in open_routes:
-            assert "phone" in {d.call.__name__ for d in route.dependant.dependencies}, route.path
+            guard = "widget" if route.path == "/api/widget/tap" else "phone"
+            assert guard in {d.call.__name__ for d in route.dependant.dependencies}, route.path
 
 
 async def test_joining_and_the_first_look(phone, computer):

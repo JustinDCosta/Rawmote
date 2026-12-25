@@ -25,6 +25,7 @@ from .settings import Settings
 from .smartlife import SmartLife
 from .store import Store
 from .watch import Watches
+from .widget import Widget
 
 log = logging.getLogger("rawmote")
 
@@ -52,6 +53,7 @@ class Rawmote:
         self.computers.on_disconnect.append(self.power.went_down)
         self.followers = Followers(self)
         self.google = GoogleHome(self)
+        self.widget = Widget(self)
         self._background: set[asyncio.Task[Any]] = set()
 
     def background(self, work: Coroutine[Any, Any, Any]) -> asyncio.Task[Any]:
@@ -83,6 +85,11 @@ class Rawmote:
     async def lock(self, computer_id: str) -> None:
         await self.computers.link(computer_id).ask("lock")
         self.store.log("lock", f"{self.computers.get(computer_id)['name']} locked", computer_id)
+
+    async def switch_plug(self, plug_id: str, on: bool) -> None:
+        kept = on and self.power.counting_down and not self.plugs.known_off(plug_id)
+        await self.plugs.switch(plug_id, on, by="hand")
+        self.store.log("plug", f"{self.plugs.get(plug_id)['name']} {'stays on' if kept else 'switched on' if on else 'switched off'}")
 
     async def report(self, computer_id: str, work: asyncio.Future[bool]) -> None:
         """Whoever did not use the app does not see what went wrong, so tell their phone."""

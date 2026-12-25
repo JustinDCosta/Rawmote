@@ -101,7 +101,13 @@ def settings(tmp_path: Path) -> Settings:
     (web / "index.html").write_text("<!doctype html><title>Rawmote</title>")
     (web / "assets" / "app.js").write_text("1")
     return Settings(
-        origin=ORIGIN, data_dir=tmp_path / "data", web_dir=web, laptop_dir=laptop, link_address="192.168.1.10", broadcast="192.168.1.255"
+        origin=ORIGIN,
+        data_dir=tmp_path / "data",
+        web_dir=web,
+        laptop_dir=laptop,
+        widget=tmp_path / "rawmote.apk",
+        link_address="192.168.1.10",
+        broadcast="192.168.1.255",
     )
 
 

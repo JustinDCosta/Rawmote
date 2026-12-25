@@ -9,7 +9,7 @@ from urllib.parse import urlsplit
 
 import segno
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, WebSocket, WebSocketDisconnect
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 from pydantic import BaseModel, Field
 
 from .auth import AuthError
@@ -87,6 +87,12 @@ class UserCode(BaseModel):
     userCode: str = Field(min_length=3, max_length=40)
 
 
+class Tap(BaseModel):
+    computer: str
+    button: Literal["up", "sleep", "shutdown", "restart", "lock", "plug-on", "plug-off"]
+    force: bool = False
+
+
 class Subscription(BaseModel):
     endpoint: str = Field(max_length=1000)
     keys: dict[str, str]
@@ -105,6 +111,10 @@ def build(rawmote: Rawmote) -> FastAPI:
         if not session:
             raise HTTPException(401, "Sign in first.")
         return session
+
+    def widget(token: str = Depends(bearer)) -> None:
+        if not auth.widget(token):
+            raise HTTPException(401, "Connect the widget again.")
 
     signed_in = [Depends(phone)]
 
@@ -332,9 +342,7 @@ def build(rawmote: Rawmote) -> FastAPI:
 
     @app.post("/api/plugs/{plug_id}", dependencies=signed_in)
     async def switch_plug(plug_id: str, body: Switch) -> None:
-        kept = body.on and power.counting_down and not plugs.known_off(plug_id)
-        await plugs.switch(plug_id, body.on, by="hand")
-        store.log("plug", f"{plugs.get(plug_id)['name']} {'stays on' if kept else 'switched on' if body.on else 'switched off'}")
+        await rawmote.switch_plug(plug_id, body.on)
 
     @app.delete("/api/plugs/{plug_id}", dependencies=signed_in)
     async def remove_plug(plug_id: str) -> None:
@@ -395,6 +403,35 @@ def build(rawmote: Rawmote) -> FastAPI:
     async def unlink_google() -> None:
         rawmote.google.unlink()
         store.log("phone", "No longer linked with Google Home")
+
+    # The widget on the home screen ------------------------------------------------------------
+
+    @app.get("/api/widget")
+    async def widget_connection(session: dict = Depends(phone)) -> dict[str, bool]:
+        return {"connected": auth.has_widget(session)}
+
+    @app.post("/api/widget")
+    async def connect_widget(session: dict = Depends(phone)) -> dict[str, str]:
+        return {"key": auth.new_widget_key(session)}
+
+    @app.delete("/api/widget")
+    async def disconnect_widget(session: dict = Depends(phone)) -> None:
+        auth.drop_keys("widget", session["token_hash"])
+
+    # A browser downloads without saying who is asking. There is nothing secret in the app.
+    @app.get("/api/widget/rawmote.apk")
+    async def widget_app() -> Response:
+        named = {"Content-Disposition": 'attachment; filename="rawmote-widget.apk"'}
+        return Response(rawmote.widget.package, media_type="application/vnd.android.package-archive", headers=named)
+
+    @app.get("/api/widget/state", dependencies=[Depends(widget)])
+    async def widget_state() -> dict[str, Any]:
+        return rawmote.widget.view()
+
+    @app.post("/api/widget/tap", dependencies=[Depends(widget)])
+    async def widget_tap(body: Tap) -> dict[str, Any]:
+        await rawmote.widget.tap(body.computer, body.button, force=body.force)
+        return rawmote.widget.view(just_tapped=True)
 
     # Notifications ----------------------------------------------------------------------------
 
