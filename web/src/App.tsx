@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react'
 import { session } from './api'
 import { useLive } from './live'
 import { Activity } from './pages/Activity'
+import { Appearance } from './pages/Appearance'
 import { BridgeSettings } from './pages/BridgeSettings'
 import { AddComputer, ComputerSettings } from './pages/ComputerSettings'
 import { Phones } from './pages/Phones'
@@ -29,6 +30,7 @@ function SignedIn({ route }: { route: string[] }) {
   if (page === 'activity') content = <Activity />
   else if (page === 'settings') {
     if (kind === 'bridge') content = <BridgeSettings bridge={state.bridge} />
+    else if (kind === 'appearance') content = <Appearance />
     else if (kind === 'phones') content = <Phones />
     else if (kind === 'computer' && !id) content = <AddComputer state={state} />
     else if (kind === 'computer' && computer) content = <ComputerSettings key={id} computer={computer} state={state} />

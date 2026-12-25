@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useLook, THEMES } from '../look'
 import { notificationState, turnOffNotifications, turnOnNotifications } from '../notifications'
 import type { Computer, Snapshot } from '../types'
 import { Group, Page, Row, Switch, useAction } from '../ui'
@@ -7,6 +8,7 @@ import { reading } from './Remote'
 const SHORT: Record<Computer['state'], string> = { on: 'On', locked: 'Locked', signin: 'Signed out', asleep: 'Asleep', off: 'Off', lost: 'Not connected' }
 
 export function Settings({ state: { computers, plugs, bridge, version } }: { state: Snapshot }) {
+  const { theme } = useLook()
   return (
     <Page title="Settings">
       <Group title="Devices">
@@ -24,6 +26,7 @@ export function Settings({ state: { computers, plugs, bridge, version } }: { sta
         <Row icon="phone" colour="#0a84ff" title="Phones" to="#/settings/phones" />
       </Group>
       <Group title="This Phone">
+        <Row icon="contrast" colour="light-dark(#1c1c1e, #636366)" title="Appearance" value={THEMES.find(([name]) => name === theme)?.[1]} to="#/settings/appearance" />
         <Notifications />
       </Group>
       <p className="quiet version">Rawmote {version}</p>
