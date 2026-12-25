@@ -1,0 +1,902 @@
+/* Rawmote. One accent: the colour of a lamp, and only for things that have power. */
+
+:root {
+  color-scheme: light dark;
+  --ground: light-dark(#dde3e6, #0f1518);
+  --raised: light-dark(#eef2f3, #1a2328);
+  --line: light-dark(#b9c4c9, #2f3b41);
+  --ink: light-dark(#12191d, #e6ecee);
+  --quiet: light-dark(#4d5b62, #9aa8af);
+  --lamp: light-dark(#ffc845, #f2b92e);
+  --on-lamp: #1b1503;
+  --shell: light-dark(#2a343a, #3a474e);
+  --glass: #0a0f12;
+  --glass-ink: #dfe7ea;
+  --glass-quiet: #94a3ab;
+  font: 1.0625rem/1.45 B612, system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--ground);
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+body {
+  min-height: 100dvh;
+  overflow-wrap: anywhere;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+button:disabled {
+  cursor: default;
+}
+
+a {
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
+h1,
+h2,
+h3 {
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+small {
+  font-size: 0.875rem;
+}
+
+.icon {
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Pages ------------------------------------------------------------------- */
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  max-width: 30rem;
+  min-height: 100dvh;
+  margin: 0 auto;
+  padding: calc(env(safe-area-inset-top) + 0.75rem) 1.25rem calc(env(safe-area-inset-bottom) + 1.25rem);
+}
+
+.page > header {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 3rem;
+}
+
+.page > header h1 {
+  flex: 1;
+  font-size: 1.25rem;
+}
+
+.page > header .round:first-child {
+  margin-left: -0.75rem;
+}
+
+.page > header .round:last-child {
+  margin-right: -0.75rem;
+}
+
+.page section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.page section > h2 {
+  font-size: 1rem;
+  color: var(--quiet);
+}
+
+.round {
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 50%;
+}
+
+.aside {
+  font-size: 0.9375rem;
+  color: var(--quiet);
+}
+
+.waiting {
+  justify-content: center;
+  text-align: center;
+}
+
+.offline {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  padding: calc(env(safe-area-inset-top) + 0.5rem) 1rem 0.5rem;
+  font-size: 0.9375rem;
+  text-align: center;
+  color: var(--ground);
+  background: var(--ink);
+}
+
+/* The main screen ---------------------------------------------------------- */
+
+.remote > .scene {
+  gap: 0;
+}
+
+.remote > .scene > h2 {
+  margin-bottom: 0.75rem;
+  font-size: 1.5rem;
+  color: var(--ink);
+}
+
+.panel {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.panel > .controls {
+  margin-top: auto;
+}
+
+.computers {
+  display: flex;
+  gap: 0.5rem;
+  overflow-x: auto;
+}
+
+.computers button {
+  flex: none;
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  border: 1.5px solid var(--line);
+  border-radius: 0.75rem;
+}
+
+.computers button[aria-pressed='true'] {
+  color: var(--ground);
+  border-color: var(--ink);
+  background: var(--ink);
+}
+
+.first-steps {
+  margin: auto 0;
+}
+
+.page > .first-steps > h2 {
+  font-size: 1.5rem;
+  color: var(--ink);
+}
+
+/* The computer */
+
+.screen {
+  position: relative;
+  display: grid;
+  overflow: hidden;
+  aspect-ratio: 16 / 10;
+  margin: 0 6%;
+  border: 0.5rem solid var(--shell);
+  border-bottom-width: 0.75rem;
+  border-radius: 0.875rem 0.875rem 0 0;
+  color: var(--glass-ink);
+  background: var(--glass);
+  transition:
+    color 0.35s,
+    background-color 0.35s;
+}
+
+.lit .screen {
+  color: var(--on-lamp);
+  background: var(--lamp);
+}
+
+.base {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  height: 0.875rem;
+  padding: 0 1.125rem;
+  border-radius: 0.1875rem 0.1875rem 0.75rem 0.75rem;
+  background: var(--shell);
+}
+
+.base i {
+  width: 0.875rem;
+  height: 0.25rem;
+  border-radius: 0.125rem;
+  background: var(--glass);
+}
+
+.base i.on,
+.base i.breathing {
+  background: var(--lamp);
+}
+
+.words {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.375rem;
+  padding: 1rem 1.25rem;
+}
+
+.words strong {
+  font-size: 1.875rem;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+
+.words small {
+  color: var(--glass-quiet);
+}
+
+.dark .words span {
+  color: var(--glass-quiet);
+}
+
+.battery {
+  position: absolute;
+  right: 1.25rem;
+  bottom: 0.875rem;
+  font-size: 0.875rem;
+}
+
+.running {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 30%;
+  height: 0.25rem;
+  background: var(--lamp);
+}
+
+.shot,
+.shot img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.shot {
+  position: absolute;
+  background: var(--glass);
+}
+
+.shot:focus-visible {
+  outline-offset: -3px;
+}
+
+.screens {
+  position: absolute;
+  right: 0.5rem;
+  bottom: 0.5rem;
+  display: flex;
+  gap: 0.25rem;
+}
+
+.screens button {
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 0.5rem;
+  color: var(--glass-ink);
+  background: var(--glass);
+}
+
+.screens button[aria-pressed='true'] {
+  color: var(--glass);
+  background: var(--glass-ink);
+}
+
+/* The plug, with the cable that runs up to the computer */
+
+.plug {
+  padding: 0.25rem 1rem;
+  border-radius: 1rem;
+  background: var(--raised);
+}
+
+.plug.wired {
+  position: relative;
+  margin-top: 1.5rem;
+}
+
+.plug.wired::before {
+  content: '';
+  position: absolute;
+  bottom: 100%;
+  left: calc(1.75rem - 1.5px);
+  width: 3px;
+  height: 1.5rem;
+  background: var(--line);
+  transition: background-color 0.35s;
+}
+
+.plug.live::before,
+.plug .toggle[aria-checked='true'] {
+  background: var(--lamp);
+}
+
+.plug .toggle[aria-checked='true'] span {
+  background: var(--on-lamp);
+}
+
+/* What it is watching for */
+
+.watching {
+  gap: 0.375rem;
+}
+
+.watching p {
+  color: var(--quiet);
+}
+
+.watching ol,
+.log ol {
+  padding: 0;
+  list-style: none;
+}
+
+.watching ol {
+  margin-top: 0.375rem;
+}
+
+.watching .more {
+  align-self: flex-start;
+  min-height: 2.75rem;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-underline-offset: 0.25em;
+}
+
+.watching li,
+.log li {
+  display: flex;
+  gap: 0.875rem;
+  padding: 0.625rem 0;
+  border-top: 1px solid var(--line);
+  font-size: 0.9375rem;
+}
+
+.watching time,
+.log time {
+  flex: none;
+  color: var(--quiet);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Controls ------------------------------------------------------------------ */
+
+.pad {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.keys {
+  display: flex;
+  gap: 0.75rem;
+}
+
+.keys .key {
+  flex: 1;
+}
+
+.key {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.625rem;
+  min-height: 3.25rem;
+  padding: 0.5rem 1rem;
+  border: 1.5px solid transparent;
+  border-radius: 0.875rem;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+  background: var(--raised);
+  transition: transform 0.1s;
+}
+
+.key:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.key:disabled {
+  opacity: 0.55;
+}
+
+.key.main {
+  color: var(--ground);
+  background: var(--ink);
+}
+
+.key.lamp {
+  color: var(--on-lamp);
+  background: var(--lamp);
+}
+
+.key.asking {
+  color: var(--ink);
+  border-color: var(--ink);
+  background: var(--ground);
+}
+
+.remote .pad > .key.main,
+.remote .pad > .key.lamp {
+  min-height: 4.75rem;
+  font-size: 1.25rem;
+}
+
+.remote .keys .key {
+  flex-direction: column;
+  gap: 0.25rem;
+  min-height: 4.5rem;
+  padding: 0.5rem 0.25rem;
+  font-size: 0.9375rem;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  width: 100%;
+  min-height: 3.75rem;
+  padding: 0.5rem 0;
+  text-align: left;
+  text-decoration: none;
+}
+
+.row-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.row-text b {
+  line-height: 1.3;
+}
+
+.row-text small {
+  color: var(--quiet);
+}
+
+.row > .icon:last-child:not(:first-child) {
+  color: var(--quiet);
+}
+
+.row .key {
+  min-height: 2.75rem;
+  font-size: 0.9375rem;
+}
+
+section > .row + .row {
+  border-top: 1px solid var(--line);
+}
+
+.page section:has(> .row) {
+  gap: 0;
+}
+
+.page section:has(> .row) > :is(h2, .pad, .key, .invitation, .aside) {
+  margin: 0.375rem 0;
+}
+
+.toggle {
+  flex: none;
+  width: 3.5rem;
+  height: 2rem;
+  padding: 0.25rem;
+  border-radius: 1rem;
+  box-shadow: inset 0 0 0 1.5px var(--quiet);
+  transition: background-color 0.2s;
+}
+
+.toggle span {
+  display: block;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  background: var(--quiet);
+  transition: translate 0.2s;
+}
+
+.toggle[aria-checked='true'] {
+  box-shadow: none;
+  background: var(--ink);
+}
+
+.toggle[aria-checked='true'] span {
+  translate: 1.5rem;
+  background: var(--ground);
+}
+
+.toggle:disabled {
+  opacity: 0.55;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+.field > span,
+.choice legend {
+  font-weight: 700;
+}
+
+.field small {
+  color: var(--quiet);
+}
+
+.field :is(input, select, textarea) {
+  width: 100%;
+  min-height: 3.25rem;
+  padding: 0.75rem 0.875rem;
+  border: 1.5px solid var(--line);
+  border-radius: 0.75rem;
+  background: var(--raised);
+}
+
+.field textarea {
+  resize: vertical;
+}
+
+::placeholder {
+  color: var(--quiet);
+  opacity: 1;
+}
+
+.choice {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+
+.choice legend {
+  padding: 0 0 0.375rem;
+}
+
+.choice > div {
+  display: flex;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border-radius: 0.875rem;
+  background: var(--raised);
+}
+
+.choice label {
+  position: relative;
+  flex: 1;
+}
+
+.choice input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.choice label span {
+  display: grid;
+  place-items: center;
+  min-height: 2.75rem;
+  border-radius: 0.625rem;
+}
+
+.choice :checked + span {
+  color: var(--ground);
+  background: var(--ink);
+}
+
+.choice :focus-visible + span {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.copy {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.copy code {
+  overflow-x: auto;
+  padding: 0.875rem;
+  border-radius: 0.75rem;
+  font: 0.875rem/1.5 ui-monospace, 'Cascadia Mono', 'Roboto Mono', monospace;
+  overflow-wrap: anywhere;
+  color: var(--glass-ink);
+  background: var(--glass);
+}
+
+.steps {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding-left: 1.375rem;
+}
+
+.qr {
+  display: block;
+  width: min(100%, 18rem);
+  margin: 0 auto;
+  border-radius: 0.75rem;
+}
+
+.invitation {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+/* Panels, pictures and messages ----------------------------------------------- */
+
+.sheet {
+  width: 100%;
+  max-width: 30rem;
+  max-height: 92dvh;
+  margin: auto auto 0;
+  padding: 0;
+  border: 0;
+  border-radius: 1.25rem 1.25rem 0 0;
+  color: var(--ink);
+  background: var(--ground);
+}
+
+.sheet[open] {
+  animation: rise 0.25s ease-out;
+}
+
+.sheet::backdrop {
+  background: rgb(5 9 11 / 0.6);
+}
+
+.sheet > div {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  padding: 0.75rem 1.25rem calc(env(safe-area-inset-bottom) + 1.25rem);
+}
+
+.sheet header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.sheet h2 {
+  font-size: 1.25rem;
+}
+
+.sheet header .round {
+  margin-right: -0.75rem;
+}
+
+.viewer {
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  padding: 0;
+  border: 0;
+  color: var(--glass-ink);
+  background: var(--glass);
+}
+
+.viewer form {
+  position: absolute;
+  z-index: 1;
+  top: calc(env(safe-area-inset-top) + 0.5rem);
+  right: 0.5rem;
+}
+
+.viewer .round {
+  background: var(--glass);
+}
+
+.viewer > div {
+  display: grid;
+  align-items: center;
+  overflow: auto;
+  height: 100%;
+}
+
+/* On an upright phone the picture fills the height and can be moved sideways. */
+.viewer img {
+  height: 70dvh;
+  max-width: none;
+  margin: 0 auto;
+}
+
+@media (orientation: landscape) {
+  .viewer img {
+    width: 100%;
+    height: auto;
+  }
+}
+
+.messages {
+  position: fixed;
+  z-index: 2;
+  right: 0;
+  bottom: calc(env(safe-area-inset-bottom) + 1rem);
+  left: 0;
+  max-width: 30rem;
+  margin: 0 auto;
+  padding: 0 1rem;
+  pointer-events: none;
+}
+
+.message {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.875rem 1rem;
+  border-radius: 0.875rem;
+  text-align: left;
+  color: var(--ground);
+  background: var(--ink);
+  pointer-events: auto;
+  animation: rise 0.2s ease-out;
+}
+
+/* Signing in ------------------------------------------------------------------- */
+
+.welcome {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  max-width: 30rem;
+  min-height: 100dvh;
+  margin: 0 auto;
+  padding: calc(env(safe-area-inset-top) + 3rem) 1.5rem calc(env(safe-area-inset-bottom) + 1.5rem);
+}
+
+.welcome h1 {
+  font-size: 2.5rem;
+  line-height: 1;
+}
+
+.welcome .tagline {
+  font-size: 1.375rem;
+  line-height: 1.35;
+}
+
+.welcome > .pad {
+  margin-top: auto;
+}
+
+.laptop.small {
+  width: 7.5rem;
+}
+
+.small .screen {
+  border-width: 0.3125rem;
+  border-radius: 0.5rem 0.5rem 0 0;
+}
+
+.small .base {
+  height: 0.5rem;
+  padding: 0 0.5rem;
+  border-radius: 0.125rem 0.125rem 0.375rem 0.375rem;
+}
+
+/* Motion only says that something is going on. ------------------------------------ */
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    translate: 0 1.5rem;
+  }
+}
+
+@keyframes run {
+  from {
+    translate: -100%;
+  }
+  to {
+    translate: 334%;
+  }
+}
+
+@keyframes breathe {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+.running {
+  animation: run 1.8s linear infinite;
+}
+
+.breathing {
+  animation: breathe 4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before {
+    transition: none !important;
+  }
+
+  .sheet[open],
+  .message,
+  .breathing {
+    animation: none;
+  }
+
+  .running {
+    width: 100%;
+    animation: breathe 3s ease-in-out infinite;
+  }
+}
+
+/* A wide window puts the computer on the left and the controls on the right. */
+@media (min-width: 56rem) {
+  .remote:has(> .scene) {
+    display: grid;
+    grid-template-columns: 1.15fr 1fr;
+    grid-auto-rows: max-content;
+    gap: 1.5rem 3.5rem;
+    max-width: 62rem;
+  }
+
+  .remote > :is(header, .computers) {
+    grid-column: 1 / -1;
+  }
+
+  .panel > .controls {
+    margin-top: 0;
+  }
+
+  .remote > .panel {
+    padding-top: 2.75rem;
+  }
+}
