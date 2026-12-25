@@ -13,6 +13,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 
 from .auth import AuthError
+from .bridge import BridgeError
 from .computers import NotConnected, Refused
 from .plugs import PlugError
 from .smartlife import SmartLifeError
@@ -42,9 +43,22 @@ class Down(BaseModel):
     force: bool = False
 
 
+class NewWatch(BaseModel):
+    goal: str = Field(default="", max_length=1000)
+    everyMinutes: int = Field(default=15, ge=1, le=240)
+    thenDo: Literal["sleep", "shutdown"] = "sleep"
+    cutPlug: bool = True
+
+
 class ComputerChanges(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=60)
     plugId: str | None = None
+
+
+class BridgeChanges(BaseModel):
+    url: str | None = Field(default=None, max_length=300)
+    key: str | None = Field(default=None, max_length=300)
+    model: str | None = Field(default=None, max_length=100)
 
 
 class NewPlug(BaseModel):
@@ -69,7 +83,7 @@ class Subscription(BaseModel):
 def build(rawmote: Rawmote) -> FastAPI:
     app = FastAPI(title="Rawmote", docs_url=None, redoc_url=None, openapi_url=None)
     auth, computers, plugs, power = rawmote.auth, rawmote.computers, rawmote.plugs, rawmote.power
-    push, store, live = rawmote.push, rawmote.store, rawmote.live
+    watches, bridge, push, store, live = rawmote.watches, rawmote.bridge, rawmote.push, rawmote.store, rawmote.live
 
     def bearer(authorization: str = Header("")) -> str:
         return authorization.removeprefix("Bearer ")
@@ -89,7 +103,7 @@ def build(rawmote: Rawmote) -> FastAPI:
 
         return handler
 
-    for kind, status in {AuthError: 403, Refused: 409, PlugError: 502, SmartLifeError: 502}.items():
+    for kind, status in {AuthError: 403, Refused: 409, PlugError: 502, BridgeError: 502, SmartLifeError: 502}.items():
         app.add_exception_handler(kind, explain(status))
 
     @app.exception_handler(NotConnected)
@@ -211,6 +225,9 @@ def build(rawmote: Rawmote) -> FastAPI:
 
     @app.delete("/api/computers/{computer_id}", dependencies=signed_in)
     async def remove_computer(computer_id: str) -> None:
+        watch = watches.active(computer_id)
+        if watch:
+            await watches.stop(watch["id"], "The computer was removed")
         computers.remove(computer_id)
 
     @app.post("/api/computers/{computer_id}/up", dependencies=signed_in)
@@ -221,6 +238,9 @@ def build(rawmote: Rawmote) -> FastAPI:
     @app.post("/api/computers/{computer_id}/down", dependencies=signed_in)
     async def turn_off(computer_id: str, body: Down) -> None:
         computers.link(computer_id)
+        watch = watches.active(computer_id)
+        if watch and body.action != "restart":
+            await watches.stop(watch["id"], "Stopped watching: powered down by hand")
         power.start(computer_id, power.down(computer_id, body.action, cut_plug=body.cutPlug, force=body.force))
 
     @app.post("/api/computers/{computer_id}/dismiss", dependencies=signed_in)
@@ -231,6 +251,33 @@ def build(rawmote: Rawmote) -> FastAPI:
     async def lock(computer_id: str) -> None:
         await computers.link(computer_id).ask("lock")
         store.log("lock", f"{computers.get(computer_id)['name']} locked", computer_id)
+
+    # Watching ------------------------------------------------------------------------
+
+    @app.post("/api/computers/{computer_id}/watch", dependencies=signed_in)
+    async def begin_watch(computer_id: str, body: NewWatch) -> dict[str, str]:
+        computers.link(computer_id)
+        if not bridge.ready:
+            raise BridgeError("Connect OmniBridge in the settings first.")
+        cut_plug = body.cutPlug and bool(computers.get(computer_id)["plug_id"])
+        return {"id": await watches.begin(computer_id, body.goal, body.everyMinutes, body.thenDo, cut_plug)}
+
+    @app.post("/api/watches/{watch_id}/look", dependencies=signed_in)
+    async def look_now(watch_id: str) -> None:
+        watches.get(watch_id)
+        watches.look_now(watch_id)
+
+    @app.delete("/api/watches/{watch_id}", dependencies=signed_in)
+    async def stop_watch(watch_id: str) -> None:
+        leaving = watches.get(watch_id)["status"] == "leaving"
+        await watches.stop(watch_id, "Finished, but kept on from the phone" if leaving else "Stopped watching")
+
+    @app.get("/api/watches/{watch_id}/shots/{name}", dependencies=signed_in)
+    async def shot(watch_id: str, name: str) -> FileResponse:
+        path = watches.shot(watch_id, name)
+        if not path:
+            raise HTTPException(404, "That screenshot is gone.")
+        return FileResponse(path, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=3600"})
 
     # Plugs ------------------------------------------------------------------------------
 
@@ -263,6 +310,22 @@ def build(rawmote: Rawmote) -> FastAPI:
         return {"devices": await rawmote.smart_life.devices()}
 
     # Settings ------------------------------------------------------------------------------
+
+    @app.patch("/api/bridge", dependencies=signed_in)
+    async def change_bridge(body: BridgeChanges) -> dict[str, Any]:
+        before = bridge.config
+        changes = {k: v.strip() for k, v in body.model_dump(exclude_unset=True).items() if v}
+        bridge.configure(**changes)
+        try:
+            models = await bridge.models()
+        except BridgeError:
+            store.put("bridge", before)
+            raise
+        model = bridge.config["model"]
+        bridge.configure(models=models, model=model if model in models else (models or [model])[0])
+        await bridge.check_pictures()
+        live.changed()
+        return bridge.view()
 
     @app.get("/api/notifications", dependencies=signed_in)
     async def notification_key() -> dict[str, str]:

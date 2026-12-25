@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
 from rawmote import web
+from rawmote.bridge import Verdict
 
 
 @pytest.fixture
@@ -82,6 +83,30 @@ async def test_turning_on_and_off(phone, rawmote, computer):
     assert (await phone.post("/api/computers/nope/up")).status_code == 404
 
 
+async def test_watching_needs_the_bridge(phone, rawmote, computer):
+    await computer.connect()
+    answer = await phone.post(f"/api/computers/{computer.id}/watch", json={})
+    assert answer.json()["detail"] == "Connect OmniBridge in the settings first."
+
+
+async def test_a_watch_from_start_to_screenshot(phone, rawmote, computer):
+    async def judge(*_):
+        return Verdict("working", "Steam at 62 %", "text")
+
+    rawmote.bridge.configure(key="k")
+    rawmote.bridge.judge = judge
+    await computer.connect()
+    watch_id = (await phone.post(f"/api/computers/{computer.id}/watch", json={"goal": "Forza"})).json()["id"]
+    await eventually(lambda: rawmote.snapshot()["computers"][0]["watch"]["checks"])
+    watch = (await phone.get("/api/state")).json()["computers"][0]["watch"]
+    assert (watch["goal"], watch["everyMinutes"], watch["thenDo"], watch["cutPlug"]) == ("Forza", 15, "sleep", False)
+    shot = await phone.get(f"/api/watches/{watch_id}/shots/{watch['checks'][0]['shots'][0]}")
+    assert shot.headers["content-type"] == "image/jpeg"
+    assert (await phone.get(f"/api/watches/{watch_id}/shots/other.jpg")).status_code == 404
+    assert (await phone.delete(f"/api/watches/{watch_id}")).status_code == 200
+    assert (await phone.get("/api/state")).json()["computers"][0]["watch"] is None
+
+
 async def test_a_plug_joins_the_only_computer(phone, rawmote, computer, plug):
     answer = await phone.post("/api/plugs", json={"name": "Desk plug", "deviceId": "bf0123456789abcdef", "key": "0123456789abcdef"})
     plug_id = answer.json()["id"]
@@ -93,6 +118,22 @@ async def test_a_plug_joins_the_only_computer(phone, rawmote, computer, plug):
     assert (answer.status_code, answer.json()["detail"]) == (502, "The plug is not answering.")
     await phone.delete(f"/api/plugs/{plug_id}")
     assert rawmote.computers.get(computer.id)["plug_id"] is None
+
+
+async def test_a_bad_bridge_address_changes_nothing(phone, rawmote):
+    rawmote.bridge.configure(url="http://good.test", key="good")
+    rawmote.bridge._transport = httpx.MockTransport(lambda _: httpx.Response(401))
+    answer = await phone.patch("/api/bridge", json={"key": "bad"})
+    assert answer.json()["detail"] == "That key was not accepted."
+    assert rawmote.bridge.config["key"] == "good"
+
+
+async def test_secrets_never_reach_the_app(phone, rawmote, computer, plugged):
+    rawmote.bridge.configure(key="the-key-of-the-bridge")
+    text = (await phone.get("/api/state")).text
+    assert "the-key-of-the-bridge" not in text
+    assert "0123456789abcdef" not in text
+    assert "token" not in text
 
 
 async def test_pages_and_headers(client):

@@ -12,6 +12,7 @@ import uvicorn
 
 from . import __version__, link, web
 from .auth import Auth
+from .bridge import Bridge
 from .computers import Computers
 from .live import Live
 from .plugs import Driver, Plugs
@@ -20,6 +21,7 @@ from .push import Push
 from .settings import Settings
 from .smartlife import SmartLife
 from .store import Store
+from .watch import Watches
 
 log = logging.getLogger("rawmote")
 
@@ -35,10 +37,14 @@ class Rawmote:
         self.computers = Computers(self.store, self.live.changed)
         self.plugs = Plugs(self.store, self.live.changed, plug_driver)
         self.power = Power(self.computers, self.plugs, settings.broadcast, self.live.changed)
+        self.bridge = Bridge(self.store, settings.bridge_url)
         self.smart_life = SmartLife()
+        self.watches = Watches(
+            self.store, self.computers, self.power, self.bridge, self.push, settings.data_dir / "shots", self.live.changed
+        )
         self.live.snapshot = self.snapshot
         self.power.on_ready = self._tell_it_is_up
-        self.computers.on_connect.append(self.power.came_up)
+        self.computers.on_connect += [self.watches.reconnected, self.power.came_up]
         self.computers.on_disconnect.append(self.power.went_down)
         self._background: set[asyncio.Task[Any]] = set()
 
@@ -51,8 +57,12 @@ class Rawmote:
     def snapshot(self) -> dict[str, Any]:
         return {
             "version": __version__,
-            "computers": [{**self.computers.view(row), "job": self.power.jobs.get(row["id"])} for row in self.computers.all()],
+            "computers": [
+                {**self.computers.view(row), "job": self.power.jobs.get(row["id"]), "watch": self.watches.view(row["id"])}
+                for row in self.computers.all()
+            ],
             "plugs": [self.plugs.view(row) for row in self.plugs.all()],
+            "bridge": self.bridge.view(),
         }
 
     def install_command(self, minutes: float) -> str:
@@ -76,6 +86,7 @@ class Rawmote:
     async def serve(self) -> None:
         if not self.auth.passkeys():
             log.info("No phone is registered yet. Open this link on yours: %s", self.join_link(minutes=60))
+        self.watches.resume()
         self.background(self.plugs.poll(lambda: self.live.someone_is_looking))
         shared: dict[str, Any] = {"log_config": None, "access_log": False, "ws_ping_interval": 10, "ws_ping_timeout": 10}
         phone_side = uvicorn.Server(
