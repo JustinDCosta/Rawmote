@@ -22,10 +22,10 @@
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:ellipsize">end</item>
-        <item name="android:fontFamily">sans-serif-medium</item>
         <item name="android:maxLines">1</item>
-        <item name="android:textColor">@color/label</item>
+        <item name="android:textColor">@color/ink</item>
         <item name="android:textSize">17sp</item>
+        <item name="android:textStyle">bold</item>
     </style>
 
     <style name="Text">
@@ -33,7 +33,7 @@
         <item name="android:layout_height">wrap_content</item>
         <item name="android:ellipsize">end</item>
         <item name="android:maxLines">2</item>
-        <item name="android:textColor">@color/label_2</item>
+        <item name="android:textColor">@color/quiet</item>
         <item name="android:textSize">15sp</item>
     </style>
 </resources>

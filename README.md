@@ -128,7 +128,7 @@ The app shows the remaining steps under **Voice control**, **Google Home**. You 
 The widget needs Android 12 or later. Open **Widget** in Rawmote's settings on your phone:
 
 1. Tap **Download** and open the file. Android asks whether your browser may install apps, because the widget comes from your own server and not from a store.
-2. Tap **Connect**, then **Add to Home Screen**. If nothing happens, your phone does not let apps do that. Hold an empty spot on the home screen instead, open the widgets and look for Rawmote.
+2. Tap **Connect**, then **Add to home screen**. If nothing happens, your phone does not let apps do that. Hold an empty spot on the home screen instead, open the widgets and look for Rawmote.
 
 The widget looks every 15 minutes, which is as often as Android allows, and shows when that was. After a tap it follows what happens until it is done.
 

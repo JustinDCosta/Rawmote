@@ -81,7 +81,7 @@ final class Drawing {
         if (computer == null) return null;
         PendingIntent tap = busy ? null : on ? question() : tap("up", R.string.turning_on);
         RemoteViews button = button(R.drawable.power, on ? R.string.turn_off : R.string.turn_on, tap);
-        if (on) light(button, colours());
+        if (on) light(button);
         if (busy) {
             button.setViewVisibility(R.id.icon, View.GONE);
             button.setViewVisibility(on ? R.id.spinner_lit : R.id.spinner, View.VISIBLE);
@@ -106,8 +106,7 @@ final class Drawing {
         boolean plugged = computer.optBoolean("plug");
         PendingIntent tap = plugged ? tap("plug-off", R.string.plug_goes_off) : tap("plug-on", R.string.plug_goes_on);
         RemoteViews button = button(R.drawable.plug, plugged ? R.string.plug_off : R.string.plug_on, tap);
-        int orange = context.getColor(R.color.plug);
-        if (plugged) light(button, orange, orange, Color.WHITE, Color.WHITE);
+        if (plugged) light(button);
         return button;
     }
 
@@ -121,23 +120,20 @@ final class Drawing {
         return views;
     }
 
-    /** @param colours of the button and of the icon on it, each for light and for dark surroundings */
-    private static void light(RemoteViews button, int... colours) {
-        button.setColorInt(R.id.circle, "setColorFilter", colours[0], colours[1]);
-        button.setColorInt(R.id.icon, "setColorFilter", colours[2], colours[3]);
-    }
-
-    /** The colour that was chosen in the app on this phone. */
-    private int[] colours() {
-        int blue = context.getColor(R.color.tint);
-        int[] colours = {blue, blue, Color.WHITE, Color.WHITE};
-        String[] chosen = server.colours.split(",");
+    /** Whatever has power gets the colour that was chosen in the app on this phone. */
+    private void light(RemoteViews button) {
+        int lamp = context.getColor(R.color.lamp);
+        int onLamp = context.getColor(R.color.on_lamp);
+        // Of the button and of the icon on it, each for light and for dark surroundings
+        int[] colours = {lamp, lamp, onLamp, onLamp};
+        String[] chosen = server.lamp.split(",");
         try {
             for (int i = 0; chosen.length == colours.length && i < colours.length; i++) colours[i] = Color.parseColor("#" + chosen[i]);
         } catch (IllegalArgumentException notAColour) {
             // Then the rest stays as it is.
         }
-        return colours;
+        button.setColorInt(R.id.circle, "setColorFilter", colours[0], colours[1]);
+        button.setColorInt(R.id.icon, "setColorFilter", colours[2], colours[3]);
     }
 
     // What a tap leads to ------------------------------------------------------------

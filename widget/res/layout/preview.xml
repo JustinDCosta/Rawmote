@@ -4,7 +4,7 @@
     android:id="@android:id/background"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/cell"
+    android:background="@drawable/card"
     android:orientation="vertical"
     android:padding="12dp">
 
@@ -17,20 +17,20 @@
             android:layout_width="48dp"
             android:layout_height="48dp"
             android:background="@drawable/circle"
-            android:backgroundTint="@color/tint"
+            android:backgroundTint="@color/lamp"
             android:padding="11dp"
             android:src="@drawable/power"
-            android:tint="@android:color/white" />
+            android:tint="@color/on_lamp" />
 
         <ImageView
             android:layout_width="48dp"
             android:layout_height="48dp"
             android:layout_marginStart="8dp"
             android:background="@drawable/circle"
-            android:backgroundTint="@color/plug"
+            android:backgroundTint="@color/lamp"
             android:padding="11dp"
             android:src="@drawable/plug"
-            android:tint="@android:color/white" />
+            android:tint="@color/on_lamp" />
     </LinearLayout>
 
     <FrameLayout

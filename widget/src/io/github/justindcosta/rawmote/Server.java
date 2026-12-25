@@ -27,8 +27,8 @@ final class Server {
     }
 
     final String address;
-    /** Of a lit button and of the icon on it, each for light and for dark surroundings. */
-    final String colours;
+    /** The colours of a lit button and of the icon on it, each for light and for dark surroundings. */
+    final String lamp;
     private final String key;
     private final SharedPreferences kept;
 
@@ -36,7 +36,7 @@ final class Server {
     Server(Context context) {
         kept = context.getSharedPreferences("server", Context.MODE_PRIVATE);
         address = kept.getString("address", "");
-        colours = kept.getString("colours", "");
+        lamp = kept.getString("lamp", "");
         key = kept.getString("key", "");
     }
 
@@ -44,12 +44,12 @@ final class Server {
     Server(Context context, Uri link) {
         kept = context.getSharedPreferences("server", Context.MODE_PRIVATE);
         address = "" + link.getQueryParameter("server");
-        colours = "" + link.getQueryParameter("colours");
+        lamp = "" + link.getQueryParameter("colours");
         key = "" + link.getQueryParameter("key");
     }
 
     void keep() {
-        kept.edit().putString("address", address).putString("colours", colours).putString("key", key).apply();
+        kept.edit().putString("address", address).putString("lamp", lamp).putString("key", key).apply();
     }
 
     boolean isKnown() {
