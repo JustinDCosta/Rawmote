@@ -1,13 +1,11 @@
 import { useEffect, useState } from 'react'
 import { call, explain, post, session } from '../api'
-import { THEMES, useLook } from '../look'
 import { notificationState, turnOffNotifications, turnOnNotifications } from '../notifications'
 import { moment, useNow } from '../time'
 import type { Phone, Snapshot } from '../types'
 import { CopyText, Key, Page, Row, Toggle, useAction } from '../ui'
 
 export function Settings({ state }: { state: Snapshot }) {
-  const { theme, colour } = useLook()
   const [service] = state.services
   return (
     <Page title="Settings">
@@ -32,7 +30,7 @@ export function Settings({ state }: { state: Snapshot }) {
       </section>
       <section>
         <h2>This phone</h2>
-        <Row icon="contrast" title="Appearance" note={`${THEMES.find(([name]) => name === theme)?.[1]}, ${colour}`} to="#/settings/appearance" />
+        <Row icon="contrast" title="Appearance" note="Theme, colour and font" to="#/settings/appearance" />
         <Row icon="widget" title="Widget" note="For the home screen" to="#/settings/widget" />
         <Notifications />
       </section>
