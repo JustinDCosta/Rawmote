@@ -1,0 +1,96 @@
+# How Rawmote is built
+
+## Goals
+
+1. Turn a computer and a smart plug on and off from anywhere.
+2. After turning the computer on from a distance, unlock it with the fingerprint reader of the phone. When somebody turns it on by hand, Windows behaves as if Rawmote were not there.
+3. Notice when a long job is finished, then switch everything off.
+4. No account with a new cloud service and no open port on the router.
+
+Rawmote does not show or control the screen from a distance. Remote desktop programs do that well already.
+
+## What already exists
+
+| Project | What it does | Why Rawmote does not simply use it |
+| --- | --- | --- |
+| [UpSnap](https://github.com/seriousm4x/UpSnap) | Wake-on-LAN from a web page | No plugs in the right order, no unlocking, no watching |
+| [PulseUnlock](https://github.com/MeisApps/pcbu-desktop) | Unlocks a computer with the phone | Works over Bluetooth or the local network; from further away it needs a paid cloud service |
+| [TinyTuya](https://github.com/jasonacox/tinytuya) | Talks to Tuya plugs locally | Rawmote uses it |
+| [Windows classic samples](https://github.com/microsoft/Windows-classic-samples) | Shows how to add to the Windows sign-in screen | Rawmote's unlock part follows it |
+
+## The parts
+
+```text
+phone ── Tailscale ── 127.0.0.1:8420 ┐
+                                     ├ server ── wake signal, plug, OmniBridge
+computer ── home network ───── :8421 ┘
+```
+
+**The server** (`server/`) is one Python process with a SQLite database. It listens in two places:
+
+- `127.0.0.1:8420` serves the app and its interface. Tailscale puts HTTPS in front of it. Browsers only allow passkeys and installable apps on such a secure address.
+- `:8421` is for computers in the home network. It speaks TLS with a certificate the server made itself. The install command contains the fingerprint of the key, so the first contact is protected too.
+
+**The app** (`web/`) shows a snapshot of everything, which the server pushes over a WebSocket after each change. It holds no state of its own that could disagree with the server.
+
+**The agent** (`laptop/agent/`) is a Windows service. It opens the connection to the server, not the other way round, so the computer has no open port. Windows gives services no access to the screen. For screenshots, the countdown window and polite shutdowns, the service starts a short-lived copy of itself in the session of the signed-in user.
+
+**The unlock part** (`laptop/unlock/`) is a small DLL that Windows loads into its sign-in screen, a *credential provider*. Windows has no other supported way to sign somebody in from outside.
+
+## Turning on
+
+1. Switch the plug on, if the computer hangs on one, and give the charger four seconds.
+2. Send the wake signal every four seconds until the computer reports in.
+3. Give up after 150 seconds and say so. If the computer turns up later after all, the message disappears by itself.
+
+## Unlocking
+
+```mermaid
+sequenceDiagram
+  participant P as Phone
+  participant S as Server
+  participant C as Agent on the computer
+  participant W as Windows sign-in screen
+  P->>S: unlock
+  S->>C: unlock
+  C-->>P: fresh random challenge
+  Note over P: fingerprint
+  P->>C: signature (passed on by the server)
+  Note over C: checks signature, address,<br/>fingerprint flag and age
+  C->>W: password, through a pipe only the system can open
+  W-->>C: signed in
+```
+
+- The computer creates the challenge and checks the answer itself. A challenge works once and for 75 seconds.
+- The list of accepted phones is stored on the computer, and it only changes when an administrator runs the setup there.
+- The password is encrypted with the Windows data protection interface, bound to the computer, in a folder that only administrators and the system can read. That is as safe as Windows' own automatic sign-in and as weak: whoever is an administrator, or can read the disk outside of Windows, can get it. Disk encryption closes the second hole.
+- Windows remembers the last sign-in method and offers it first the next time. The agent restores the one that was there before, so the usual PIN or fingerprint reader stays the default.
+- The DLL shows no tile of its own and does nothing until the agent hands it a password.
+
+## Turning off
+
+The polite way has to be requested from inside the session of the user. When a service asks for it, Windows closes programs with unsaved work after a few seconds. Inside the session, a program can object, and Rawmote reports that.
+
+The plug is switched off once the computer is really gone. The agent says goodbye when Windows shuts down or sleeps, and after that Rawmote waits 20 seconds, or 90 seconds for computers without a battery.
+
+Some laptops have no classic sleep (S3) any more but only Modern Standby, from which the wake signal is not reliable. Rawmote uses hibernation there.
+
+## Watching a job
+
+Every look is one screenshot of each monitor plus the question whether the goal is reached. The answer is one of four: working, finished, stuck, or not visible.
+
+- **Finished needs two looks**, one minute apart. A wrong "finished" costs work, a late one costs a minute.
+- Then a countdown of two minutes appears on the phone and on the computer. Either can stop it.
+- **Stuck** sends a notification, for example when an installer waits for an answer.
+- If the model does not answer, nothing is switched off.
+
+Not every bridge passes pictures on, and some do not say so. Rawmote finds out by sending a picture of a random number and asking for the number. If the answer is wrong, it reads the screen with Tesseract and sends the text instead.
+
+Text on the screen could try to influence the model. All it can achieve is that the computer goes to sleep too early or stays on: the answer is reduced to one of the four words and a short sentence to display.
+
+## Limits
+
+- Wake signals need a cable, support in the BIOS, and power at the charger.
+- Accounts that have no password at all cannot be unlocked from a distance.
+- Reading text instead of pictures misses numbers inside progress bars that are drawn with characters.
+- One household, one server. All registered phones may do everything.
