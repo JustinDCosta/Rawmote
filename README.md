@@ -13,6 +13,7 @@ Rawmote is a remote control for your own computer and the plug it hangs on. It r
 - **Turns it off.** Sleep, shut down, restart or lock. The plug goes off as well once the computer is really down, if you want that.
 - **Watches a job for you.** Describe what has to be finished, in your own words. Rawmote takes a screenshot every 15 minutes (or 5, 30 or 60), and a vision model behind OmniBridge decides whether the job is done. Then the computer goes to sleep or shuts down, and the plug follows. You get a notification and two minutes to say "Keep It On".
 - **Switches any plug that works in the Smart Life app**, directly over your home network and not through the cloud.
+- **Looks the way you like.** Light, dark or like the rest of the phone, in eight colours. Each phone has its own look.
 
 ## How it works
 
