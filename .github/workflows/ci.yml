@@ -36,6 +36,18 @@ jobs:
       - run: dotnet test laptop/agent.tests
       - run: dotnet build laptop/agent -c Release
 
+  app:
+    runs-on: ubuntu-latest
+    container: node:24-slim
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
+      - run: npm run build
+
   # The part for the Windows sign-in screen
   unlock:
     runs-on: ubuntu-latest
