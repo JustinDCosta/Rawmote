@@ -4,7 +4,7 @@
 
 Rawmote is a remote control for your own computer and the plug it hangs on. It runs on a server at home and installs on your phone like an app. From anywhere in the world you can turn the computer on, unlock it with the fingerprint reader of your phone, and turn everything off again. If a download or a long job is still running, Rawmote watches the screen and switches the computer off once it is finished.
 
-![Four screens of the app: the computer is off, waking up, on, and finished with a job, with a countdown until it goes to sleep](docs/screens.png)
+![Four screens of the app: the computer is asleep, waits to be unlocked, is on while Rawmote watches a download, and is finished, with a countdown until it goes to sleep](docs/screens.png)
 
 ## What it does
 
@@ -16,6 +16,8 @@ Rawmote is a remote control for your own computer and the plug it hangs on. It r
 - **Sits on your home screen.** A widget for Android shows how the computer is and turns it on and off, together with the plug.
 - **Switches any plug that works in the Smart Life app**, directly over your home network and not through the cloud.
 - **Looks the way you like.** Light, dark or like the rest of the phone, in eight colours. Each phone has its own look.
+
+![Four pages of the settings: the look of the app, the services that read the screen, voice control, and the widget](docs/settings.png)
 
 ## How it works
 
