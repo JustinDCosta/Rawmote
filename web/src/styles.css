@@ -372,6 +372,7 @@ button.row:active {
 }
 
 .row-text small {
+  overflow-wrap: anywhere;
   font-size: 0.9375rem;
   line-height: 1.25rem;
   letter-spacing: -0.008em;

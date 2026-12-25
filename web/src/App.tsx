@@ -9,6 +9,7 @@ import { AddPlug, PlugSettings } from './pages/PlugSettings'
 import { Remote } from './pages/Remote'
 import { AddService, NewService, ScreenReading, ServiceSettings } from './pages/ScreenReading'
 import { Settings } from './pages/Settings'
+import { GoogleHome, VoiceControl } from './pages/VoiceControl'
 import { Welcome } from './pages/Welcome'
 import { useRoute } from './route'
 import { Messages, Spinner } from './ui'
@@ -37,6 +38,8 @@ function SignedIn({ route }: { route: string[] }) {
     else if (kind === 'reading' && id === 'new') content = what ? <NewService key={what} kind={what} /> : <AddService />
     else if (kind === 'reading' && service) content = <ServiceSettings key={id} service={service} />
     else if (kind === 'reading') content = <ScreenReading services={state.services} />
+    else if (kind === 'voice' && id === 'google') content = <GoogleHome computers={state.computers} />
+    else if (kind === 'voice') content = <VoiceControl state={state} />
     else if (kind === 'plug' && !id) content = <AddPlug />
     else if (kind === 'plug' && plug) content = <PlugSettings plug={plug} />
     else content = <Settings state={state} />

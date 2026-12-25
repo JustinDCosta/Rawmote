@@ -55,6 +55,8 @@ class Settings:
     broadcast: str = ""
     bridge_url: str = "http://127.0.0.1:18473"
     push_contact: str = "mailto:admin@example.com"
+    public_url: str = ""
+    public_bind: tuple[str, int] = ("127.0.0.1", 8422)
 
     @property
     def rp_id(self) -> str:
@@ -80,4 +82,6 @@ class Settings:
             broadcast=env("RAWMOTE_BROADCAST") or broadcast_for(address),
             bridge_url=env("RAWMOTE_BRIDGE_URL", "http://127.0.0.1:18473").rstrip("/"),
             push_contact=env("RAWMOTE_PUSH_CONTACT", "mailto:admin@example.com"),
+            public_url=env("RAWMOTE_PUBLIC_URL", "").rstrip("/"),
+            public_bind=_bind(env("RAWMOTE_PUBLIC_BIND", "127.0.0.1:8422")),
         )

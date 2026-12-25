@@ -198,6 +198,15 @@ async def test_model_services_from_the_app(phone, services):
     assert (await phone.post("/api/services", json={"kind": "nonsense"})).status_code == 422
 
 
+async def test_google_home_from_the_app(phone, rawmote):
+    assert (await phone.get("/api/google")).json() == {"home": None}, "not without a public address"
+    made = (await phone.post("/api/google/code")).json()
+    assert rawmote.auth.code_is_valid(made["code"], "google")
+    rawmote.auth.new_key("google refresh", "me")
+    await phone.delete("/api/google")
+    assert not rawmote.auth.keys("google refresh")
+
+
 async def test_secrets_never_reach_the_app(phone, rawmote, computer, plugged, services, models):
     models.key = "the-key-of-the-service"
     service_id = await services.add("groq", models.key)

@@ -146,8 +146,7 @@ export function Segments<T extends string | number>({ label, value, options, onC
   )
 }
 
-/** Text to take somewhere else, such as a command. */
-export function CopyText({ text, name }: { text: string; name: string }) {
+function useCopy(text: string) {
   const [done, setDone] = useState(false)
   const { run } = useAction()
   const copy = () =>
@@ -156,6 +155,12 @@ export function CopyText({ text, name }: { text: string; name: string }) {
       setDone(true)
       setTimeout(() => setDone(false), 2500)
     })
+  return { done, copy }
+}
+
+/** Text to take somewhere else, such as a command. */
+export function CopyText({ text, name }: { text: string; name: string }) {
+  const { done, copy } = useCopy(text)
   return (
     <>
       <p className="cell-text code">{text}</p>
@@ -163,6 +168,12 @@ export function CopyText({ text, name }: { text: string; name: string }) {
       {'share' in navigator && <Row kind="action" title="Send to the Computer" icon="share" onPress={() => void navigator.share({ title: name, text }).catch(() => {})} />}
     </>
   )
+}
+
+/** One of several values to take somewhere else. A tap copies it. */
+export function CopyRow({ title, text, secret }: { title: string; text: string; secret?: boolean }) {
+  const { done, copy } = useCopy(text)
+  return <Row title={title} note={done ? 'Copied' : secret ? '••••••••••••' : text} icon={done ? 'check' : 'copy'} onPress={copy} />
 }
 
 // Lists -------------------------------------------------------------------------
@@ -214,7 +225,7 @@ export function Row({ title, note, value, icon, colour, kind, to, onPress, child
       {value && <span className="value">{value}</span>}
       {children}
       {icon && !colour && <Icon name={icon} size={20} />}
-      {!kind && (to || onPress) && <Icon name="forward" size={17} />}
+      {!kind && (to || onPress) && (colour || !icon) && <Icon name="forward" size={17} />}
     </>
   )
   const look = `row ${kind ?? ''}`

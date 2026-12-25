@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field
 
 from .auth import AuthError
 from .computers import NotConnected, Refused
+from .google import CODE_MINUTES
 from .plugs import PlugError
 from .services import KINDS, ServiceError
 from .smartlife import SmartLifeError
@@ -56,6 +57,8 @@ class ComputerChanges(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=60)
     plugId: str | None = None
     cutPlug: bool | None = None
+    followPlug: bool | None = None
+    forceLocked: bool | None = None
 
 
 class NewService(BaseModel):
@@ -230,8 +233,9 @@ def build(rawmote: Rawmote) -> FastAPI:
             if changes["plugId"]:
                 plugs.get(changes["plugId"])
             store.update("computers", computer_id, plug_id=changes["plugId"])
-        if changes.get("cutPlug") is not None:
-            store.update("computers", computer_id, cut_plug=int(changes["cutPlug"]))
+        for option, column in {"cutPlug": "cut_plug", "followPlug": "follow_plug", "forceLocked": "force_locked"}.items():
+            if changes.get(option) is not None:
+                store.update("computers", computer_id, **{column: int(changes[option])})
         live.changed()
 
     @app.delete("/api/computers/{computer_id}", dependencies=signed_in)
@@ -243,17 +247,11 @@ def build(rawmote: Rawmote) -> FastAPI:
 
     @app.post("/api/computers/{computer_id}/up", dependencies=signed_in)
     async def turn_on(computer_id: str) -> None:
-        computers.get(computer_id)
-        power.start(computer_id, power.up(computer_id))
+        rawmote.turn_on(computer_id)
 
     @app.post("/api/computers/{computer_id}/down", dependencies=signed_in)
     async def turn_off(computer_id: str, body: Down) -> None:
-        computers.link(computer_id)
-        watch = watches.active(computer_id)
-        if watch and body.action != "restart":
-            await watches.stop(watch["id"], "Stopped watching: powered down by hand")
-        cut_plug = computers.get(computer_id)["cut_plug"] if body.cutPlug is None else body.cutPlug
-        power.start(computer_id, power.down(computer_id, body.action, cut_plug=bool(cut_plug), force=body.force))
+        await rawmote.turn_off(computer_id, body.action, cut_plug=body.cutPlug, force=body.force)
 
     @app.post("/api/computers/{computer_id}/dismiss", dependencies=signed_in)
     async def dismiss(computer_id: str) -> None:
@@ -261,8 +259,7 @@ def build(rawmote: Rawmote) -> FastAPI:
 
     @app.post("/api/computers/{computer_id}/lock", dependencies=signed_in)
     async def lock(computer_id: str) -> None:
-        await computers.link(computer_id).ask("lock")
-        store.log("lock", f"{computers.get(computer_id)['name']} locked", computer_id)
+        await rawmote.lock(computer_id)
 
     # The fingerprint for unlocking is checked by the computer itself, not here: it picks
     # the challenge and knows which phones to accept. This server only carries the messages.
@@ -383,6 +380,21 @@ def build(rawmote: Rawmote) -> FastAPI:
     async def remove_service(service_id: str) -> None:
         services.remove(service_id)
         live.changed()
+
+    # Google Home ------------------------------------------------------------------------------
+
+    @app.get("/api/google", dependencies=signed_in)
+    async def google_home() -> dict[str, Any]:
+        return {"home": rawmote.google.view()}
+
+    @app.post("/api/google/code", dependencies=signed_in)
+    async def google_code() -> dict[str, Any]:
+        return {"code": auth.new_code("google", CODE_MINUTES), "minutes": CODE_MINUTES}
+
+    @app.delete("/api/google", dependencies=signed_in)
+    async def unlink_google() -> None:
+        rawmote.google.unlink()
+        store.log("phone", "No longer linked with Google Home")
 
     # Notifications ----------------------------------------------------------------------------
 

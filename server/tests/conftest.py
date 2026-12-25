@@ -14,7 +14,7 @@ from softkey import SoftKey
 
 from rawmote.app import Rawmote
 from rawmote.computers import Link
-from rawmote.plugs import PlugError
+from rawmote.plugs import PlugError, Plugs
 from rawmote.power import Power
 from rawmote.services import Services
 from rawmote.settings import Settings
@@ -55,6 +55,7 @@ class FakeComputer:
         self.asked: list[dict[str, Any]] = []
         self.answers: dict[str, dict[str, Any]] = {"look": {"screens": [base64.b64encode(picture()).decode()]}}
         self.goes_down = True
+        self.silent: set[str] = set()  # requests it takes its time with
         self.link: Link | None = None
 
     async def connect(self, session: str = "unlocked", battery: dict[str, Any] | None = None) -> None:
@@ -71,6 +72,8 @@ class FakeComputer:
 
     async def _receive(self, message: dict[str, Any]) -> None:
         self.asked.append(message)
+        if message["do"] in self.silent:
+            return
         answer = {"type": "answer", "id": message["id"], "ok": True, **self.answers.get(message["do"], {})}
         asyncio.get_running_loop().call_soon(self.rawmote.computers.heard, self.link, answer)
         if message["do"] in ("sleep", "shutdown") and self.goes_down:
@@ -115,6 +118,7 @@ def quick(monkeypatch: pytest.MonkeyPatch) -> None:
             "BEFORE_CUTTING_BARE": 0.4,
         },
         Watches: {"SECOND_LOOK": 0.05, "GRACE": 0.3},
+        Plugs: {"SETTLES": 0},
     }.items():
         for name, value in values.items():
             monkeypatch.setattr(owner, name, value)

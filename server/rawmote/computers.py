@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import secrets
 import time
 from collections.abc import Awaitable, Callable
@@ -12,6 +13,8 @@ from typing import Any
 from .auth import digest
 from .store import Store
 from .wake import normalise_mac
+
+log = logging.getLogger(__name__)
 
 
 class NotConnected(Exception):
@@ -168,6 +171,21 @@ class Computers:
             await asyncio.sleep(0.2)
         return True
 
+    async def tell(self, computer_id: str, do: str, **details: Any) -> None:
+        """Pass something on that is not worth failing for."""
+        try:
+            await self.link(computer_id).ask(do, timeout=10, **details)
+        except (NotConnected, Refused) as error:
+            log.info("%s: %r", do, error)
+
+    async def objected(self, computer_id: str, text: str, seconds: float) -> bool:
+        """Show a countdown on the computer itself. True if someone there cancels it."""
+        try:
+            answer = await self.link(computer_id).ask("countdown", text=text, seconds=seconds, timeout=seconds + 15)
+            return bool(answer.get("cancelled"))
+        except (NotConnected, Refused):
+            return False
+
     # What the app sees --------------------------------------------------------
 
     def state(self, row: dict[str, Any]) -> str:
@@ -187,6 +205,8 @@ class Computers:
             "battery": link.battery if link else self.store.get(f"battery:{row['id']}"),
             "plugId": row["plug_id"],
             "cutPlug": bool(row["cut_plug"]),
+            "followPlug": bool(row["follow_plug"]),
+            "forceLocked": bool(row["force_locked"]),
             "os": info.get("os"),
             "version": info.get("version"),
             "power": info.get("power"),

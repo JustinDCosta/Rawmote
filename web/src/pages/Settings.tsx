@@ -23,6 +23,7 @@ export function Settings({ state: { computers, plugs, services, version } }: { s
       </Group>
       <Group>
         <Row icon="eye" colour="#5e5ce6" title="Screen Reading" value={services[0]?.name ?? 'Not set up'} to="#/settings/reading" />
+        <Row icon="voice" colour="#34c759" title="Voice Control" to="#/settings/voice" />
         <Row icon="phone" colour="#0a84ff" title="Phones" to="#/settings/phones" />
       </Group>
       <Group title="This Phone">

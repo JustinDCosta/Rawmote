@@ -12,6 +12,7 @@ services:
       RAWMOTE_BROADCAST: ${RAWMOTE_BROADCAST:-}
       RAWMOTE_BRIDGE_URL: ${RAWMOTE_BRIDGE_URL:-http://127.0.0.1:18473}
       RAWMOTE_PUSH_CONTACT: ${RAWMOTE_PUSH_CONTACT:-mailto:admin@example.com}
+      RAWMOTE_PUBLIC_URL: ${RAWMOTE_PUBLIC_URL:-}
     volumes:
       - data:/data
     read_only: true

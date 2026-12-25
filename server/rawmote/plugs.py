@@ -71,6 +71,8 @@ class TuyaDriver:
 
 
 class Plugs:
+    SETTLES = 5  # seconds in which a plug may still report how it was before we switched it
+
     def __init__(self, store: Store, changed: Callable[[], None], driver: Driver | None = None):
         self.store = store
         self.changed = changed
@@ -78,6 +80,7 @@ class Plugs:
         self.readings: dict[str, dict[str, Any]] = {}
         self.on_switched: list[Callable[[str, bool, By], None]] = []
         self._locks: dict[str, asyncio.Lock] = {}
+        self._told: dict[str, tuple[bool, float]] = {}  # what we told a plug last, and when
 
     def all(self) -> list[dict[str, Any]]:
         return self.store.all("SELECT * FROM plugs ORDER BY created_at")
@@ -111,7 +114,10 @@ class Plugs:
             plug = self.get(plug_id)
             before = self.readings.get(plug_id, {}).get("on")
             try:
-                self._note(plug_id, await self._talk(plug, self.driver.read))
+                points = await self._talk(plug, self.driver.read)
+                told, when = self._told.get(plug_id, (None, 0))
+                if points[SWITCH] == told or time.monotonic() - when > self.SETTLES:
+                    self._note(plug_id, points)
             except PlugError:
                 self.readings[plug_id] = {"online": False, "on": None, "watts": None}
                 self.changed()
@@ -129,6 +135,7 @@ class Plugs:
                 return
             plug = self.get(plug_id)
             await self._talk(plug, lambda p: self.driver.write(p, on))
+            self._told[plug_id] = (on, time.monotonic())
             self._note(plug_id, {SWITCH: on})
             self._tell(plug_id, on, by)
 
