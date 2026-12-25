@@ -210,6 +210,33 @@ async def test_a_watch_survives_a_server_restart(rawmote, computer, judge):
     assert rawmote.snapshot()["computers"][0]["watch"]["status"] == "watching"
 
 
+async def test_a_restart_in_the_middle_of_a_look_does_not_end_the_watch(rawmote, computer, judge):
+    judge(WORKING)
+    await computer.connect()
+    watch_id = await begin(rawmote, computer)
+    await eventually(lambda: checks(rawmote))
+    rawmote.watches._tasks.pop(watch_id).cancel()
+    rawmote.store.update("watches", watch_id, next_check_at=None)
+    rawmote.watches.resume()
+    await eventually(lambda: len(checks(rawmote)) == 2)
+    assert not rawmote.watches.get(watch_id)["ended_at"]
+
+
+async def test_after_a_restart_the_computer_has_time_to_connect_again(rawmote, computer, judge):
+    judge(WORKING)
+    await computer.connect()
+    watch_id = await begin(rawmote, computer)
+    await eventually(lambda: checks(rawmote))
+    rawmote.watches._tasks.pop(watch_id).cancel()
+    computer.disconnect()
+    rawmote.store.update("watches", watch_id, next_check_at=1.0)
+    rawmote.watches.resume()
+    await asyncio.sleep(0.05)
+    await computer.connect()
+    await eventually(lambda: len(checks(rawmote)) == 2)
+    assert checks(rawmote) == ["working", "working"]
+
+
 async def test_old_screenshots_are_deleted(rawmote, computer, judge):
     judge(WORKING)
     await computer.connect()
