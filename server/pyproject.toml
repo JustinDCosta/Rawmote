@@ -1,6 +1,6 @@
 [project]
 name = "rawmote"
-version = "1.0.0"
+version = "1.1.0"
 description = "Your devices. Your command. Anywhere."
 authors = [{ name = "Justin D'COSTA" }]
 license = "MIT"
