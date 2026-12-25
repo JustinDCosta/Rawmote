@@ -13,6 +13,7 @@ Rawmote is a remote control for your own computer and the plug it hangs on. It r
 - **Turns it off.** Sleep, shut down, restart or lock. The plug goes off as well once the computer is really down, if you want that.
 - **Watches a job for you.** Describe what has to be finished, in your own words. Rawmote takes a screenshot every 15 minutes (or 5, 30 or 60), and a model that can see decides whether the job is done. Free ones from Google, Groq and OpenRouter work, and so do your own OmniBridge or Ollama. Then the computer goes to sleep or shuts down, and the plug follows. You get a notification and two minutes to say "Keep It On".
 - **Listens to Google Home.** "Turn on Laptop" turns on the plug and the computer, "Turn off Laptop" shuts it down. Phrases of your own work too, such as "Let's get to work".
+- **Sits on your home screen.** A widget for Android shows how the computer is and turns it on and off, together with the plug.
 - **Switches any plug that works in the Smart Life app**, directly over your home network and not through the cloud.
 - **Looks the way you like.** Light, dark or like the rest of the phone, in eight colours. Each phone has its own look.
 
@@ -120,6 +121,19 @@ sudo tailscale funnel --bg --https=8443 --set-path=/rawmote http://127.0.0.1:842
 
 The app shows the remaining steps under **Voice Control**, **Google Home**. You need a free project in Google's console, which only you can use.
 
+### 7. The widget
+
+The widget needs Android 12 or later. Open **Widget** in Rawmote's settings on your phone:
+
+1. Tap **Download** and open the file. Android asks whether your browser may install apps, because the widget comes from your own server and not from a store.
+2. Tap **Connect**, then **Add to Home Screen**. If nothing happens, your phone does not let apps do that. Hold an empty spot on the home screen instead, open the widgets and look for Rawmote.
+
+The widget looks every 15 minutes, which is as often as Android allows, and shows when that was. After a tap it follows what happens until it is done.
+
+Xiaomi, Redmi and POCO phones [stop apps in the background](https://dontkillmyapp.com/xiaomi). If the widget stops reacting on one of them, allow **Background autostart** for Rawmote Widget in the settings of the phone.
+
+Google wants all developers of Android apps to register with them. Android will therefore ask for [more steps](https://developer.android.com/developer-verification) before it installs an app like this one, in some countries already and everywhere in 2027. Installing it with a cable and `adb install rawmote-widget.apk` stays possible.
+
 ## Security
 
 - **Signing in** works with passkeys only. There is no password that could be guessed.
@@ -127,6 +141,7 @@ The app shows the remaining steps under **Voice Control**, **Google Home**. You 
 - **Your Windows password** is needed for this, because Windows offers no other way to sign in from a distance. It is stored encrypted on the computer and nowhere else. An administrator of that computer can get at it, and so can somebody who takes the disk out, unless the disk is encrypted with BitLocker or device encryption. If that worries you, leave the fingerprint unlock off. Everything else works without it.
 - **The connection** between computer and server uses TLS with a pinned certificate. The install command contains the fingerprint of that certificate.
 - **Google Home**, if you link it, can turn computers on and off, lock them and see whether they are on. It cannot unlock them. Only three addresses are open to the internet for this: a page that asks for a code from the app, and two that Google's servers use with a token. The app itself stays inside your Tailscale network. Without `RAWMOTE_PUBLIC_URL` nothing is open at all.
+- **The widget** has a key of its own. With it, it can see whether the computers are on, turn them on and off, lock them and switch their plugs. It cannot unlock anything, see screenshots or change settings. When you sign out on the phone or remove it, the key goes too. Your server signs the widget itself, with a key that never leaves it, so nobody else can pass off an update as yours.
 - **Screenshots** are only taken while you let Rawmote watch something. They go to the model service you chose. The server keeps the last four and deletes them when the watch is over.
 
 If the sign-in screen ever misbehaves, start Windows in Safe Mode, where the unlock part is not loaded, and uninstall Rawmote. Your PIN and password keep working in every case.
@@ -156,10 +171,11 @@ Both `add-` commands accept `--hours` if one hour is too short. To remove Rawmot
 | --- | --- |
 | `server/` | Python, FastAPI. Tests: `pytest` |
 | `web/` | The app: TypeScript, React, Vite. Tests: `npm test` |
+| `widget/` | The widget for Android: Java, with nothing but Android's own tools |
 | `laptop/agent/` | The Windows service: C#, .NET Framework 4.8. Tests: `dotnet test ../agent.tests` |
 | `laptop/unlock/` | The part of the Windows sign-in screen: C++ |
 
-Everything, including the Windows programs, is built on Linux by the `Dockerfile`.
+Everything, including the Windows programs and the widget, is built on Linux by the `Dockerfile`.
 
 ## Credits
 

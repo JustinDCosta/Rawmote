@@ -35,6 +35,20 @@ export function changeLook(part: Partial<Look>) {
   listeners.forEach((listener) => listener())
 }
 
+/** The colour of a lit button and of the icon on it, each on light and on dark ground, for what cannot read our styles. */
+export function buttonColours(): string[] {
+  const probe = document.body.appendChild(document.createElement('i'))
+  const colours = ['--tint', '--on-tint'].flatMap((name) =>
+    ['light', 'dark'].map((scheme) => {
+      probe.style.cssText = `color-scheme: ${scheme}; color: var(${name})`
+      const parts = getComputedStyle(probe).color.match(/\d+/g) ?? []
+      return parts.slice(0, 3).map((part) => Number(part).toString(16).padStart(2, '0')).join('')
+    }),
+  )
+  probe.remove()
+  return colours
+}
+
 export const useLook = () =>
   useSyncExternalStore(
     (listener) => {

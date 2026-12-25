@@ -206,11 +206,13 @@ interface RowProps {
   kind?: 'action' | 'danger'
   /** Makes the whole row lead somewhere. */
   to?: string
+  /** The name under which to save what `to` leads to. */
+  download?: string
   onPress?: () => void
   children?: ReactNode
 }
 
-export function Row({ title, note, value, icon, colour, kind, to, onPress, children }: RowProps) {
+export function Row({ title, note, value, icon, colour, kind, to, download, onPress, children }: RowProps) {
   const content = (
     <>
       {icon && colour && (
@@ -229,7 +231,7 @@ export function Row({ title, note, value, icon, colour, kind, to, onPress, child
     </>
   )
   const look = `row ${kind ?? ''}`
-  if (to) return <a className={look} href={to} target={to.startsWith('#') ? undefined : '_blank'}>{content}</a>
+  if (to) return <a className={look} href={to} download={download} target={download || to.startsWith('#') ? undefined : '_blank'}>{content}</a>
   if (onPress) return <button className={look} onClick={onPress}>{content}</button>
   return <div className={look}>{content}</div>
 }
