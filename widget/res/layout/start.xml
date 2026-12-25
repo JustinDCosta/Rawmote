@@ -20,11 +20,9 @@
         style="@style/Name"
         android:layout_marginTop="20dp"
         android:accessibilityHeading="true"
-        android:fontFamily="sans-serif"
         android:gravity="center"
         android:text="@string/app"
-        android:textSize="28sp"
-        android:textStyle="bold" />
+        android:textSize="28sp" />
 
     <TextView
         android:id="@+id/text"
@@ -39,11 +37,11 @@
         android:layout_width="match_parent"
         android:layout_height="54dp"
         android:layout_marginTop="32dp"
-        android:background="@drawable/pill"
-        android:fontFamily="sans-serif-medium"
+        android:background="@drawable/key"
         android:stateListAnimator="@null"
         android:textAllCaps="false"
-        android:textColor="@android:color/white"
+        android:textColor="@color/ground"
         android:textSize="17sp"
+        android:textStyle="bold"
         android:visibility="gone" />
 </LinearLayout>

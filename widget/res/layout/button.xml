@@ -26,7 +26,7 @@
         android:layout_width="24dp"
         android:layout_height="24dp"
         android:layout_gravity="center"
-        android:indeterminateTint="@color/label_2"
+        android:indeterminateTint="@color/quiet"
         android:visibility="gone" />
 
     <ProgressBar
@@ -35,6 +35,6 @@
         android:layout_width="24dp"
         android:layout_height="24dp"
         android:layout_gravity="center"
-        android:indeterminateTint="@android:color/white"
+        android:indeterminateTint="@color/on_lamp"
         android:visibility="gone" />
 </FrameLayout>

@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ground">#000000</color>
-    <color name="cell">#1c1c1e</color>
-    <color name="label">#ffffff</color>
-    <color name="label_2">#98989f</color>
-    <color name="rest">#3a3a3c</color>
+    <color name="ground">#0f1518</color>
+    <color name="raised">#1a2328</color>
+    <color name="ink">#e6ecee</color>
+    <color name="quiet">#9aa8af</color>
+    <color name="rest">#2f3b41</color>
+    <color name="lamp">#f2b92e</color>
     <bool name="light">false</bool>
 </resources>

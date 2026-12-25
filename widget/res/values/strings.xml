@@ -28,7 +28,7 @@
     <string name="plug_goes_off">Plug goes off…</string>
 
     <string name="sleep">Sleep</string>
-    <string name="shut_down">Shut Down</string>
+    <string name="shut_down">Shut down</string>
     <string name="restart">Restart</string>
     <string name="cancel">Cancel</string>
     <string name="locked_title">%s is locked</string>
@@ -38,8 +38,8 @@
     <string name="connect">Connect</string>
     <string name="connect_text">The widget will show and control the computers of the Rawmote at %s.</string>
     <string name="connecting">Connecting…</string>
-    <string name="again">Try Again</string>
-    <string name="add">Add to Home Screen</string>
+    <string name="again">Try again</string>
+    <string name="add">Add to home screen</string>
     <string name="add_text">Connected. If the button does nothing, hold an empty spot on the home screen, open the widgets there and look for Rawmote.</string>
     <string name="connected_text">The widget is on your home screen and connected with %s.</string>
 </resources>
