@@ -13,6 +13,8 @@ from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 
 from .auth import AuthError
+from .plugs import PlugError
+from .smartlife import SmartLifeError
 
 if TYPE_CHECKING:
     from .app import Rawmote
@@ -33,9 +35,23 @@ class SignIn(BaseModel):
     credential: dict[str, Any]
 
 
+class NewPlug(BaseModel):
+    name: str = Field(min_length=1, max_length=60)
+    deviceId: str = Field(min_length=10, max_length=60)
+    key: str = Field(min_length=16, max_length=16)
+
+
+class Switch(BaseModel):
+    on: bool
+
+
+class UserCode(BaseModel):
+    userCode: str = Field(min_length=3, max_length=40)
+
+
 def build(rawmote: Rawmote) -> FastAPI:
     app = FastAPI(title="Rawmote", docs_url=None, redoc_url=None, openapi_url=None)
-    auth, store, live = rawmote.auth, rawmote.store, rawmote.live
+    auth, plugs, store, live = rawmote.auth, rawmote.plugs, rawmote.store, rawmote.live
 
     def bearer(authorization: str = Header("")) -> str:
         return authorization.removeprefix("Bearer ")
@@ -55,7 +71,7 @@ def build(rawmote: Rawmote) -> FastAPI:
 
         return handler
 
-    for kind, status in {AuthError: 403}.items():
+    for kind, status in {AuthError: 403, PlugError: 502, SmartLifeError: 502}.items():
         app.add_exception_handler(kind, explain(status))
 
     @app.exception_handler(KeyError)
@@ -153,6 +169,33 @@ def build(rawmote: Rawmote) -> FastAPI:
     async def activity() -> list[dict[str, Any]]:
         return store.all("SELECT id, at, kind, text FROM events ORDER BY id DESC LIMIT 200")
 
+    # Plugs ------------------------------------------------------------------------------
+
+    @app.post("/api/plugs", dependencies=signed_in)
+    async def add_plug(body: NewPlug) -> dict[str, str]:
+        plug_id = await plugs.add(body.name, body.deviceId, body.key)
+        store.log("plug", f"{body.name} added")
+        live.changed()
+        return {"id": plug_id}
+
+    @app.post("/api/plugs/{plug_id}", dependencies=signed_in)
+    async def switch_plug(plug_id: str, body: Switch) -> None:
+        await plugs.switch(plug_id, body.on)
+        store.log("plug", f"{plugs.get(plug_id)['name']} switched {'on' if body.on else 'off'}")
+
+    @app.delete("/api/plugs/{plug_id}", dependencies=signed_in)
+    async def remove_plug(plug_id: str) -> None:
+        plugs.remove(plug_id)
+
+    @app.post("/api/smart-life/begin", dependencies=signed_in)
+    async def begin_smart_life(body: UserCode) -> dict[str, str]:
+        text = await rawmote.smart_life.start(body.userCode.strip())
+        return {"qr": qr_svg(text), "png": qr_png(text)}
+
+    @app.get("/api/smart-life/devices", dependencies=signed_in)
+    async def smart_life_devices() -> dict[str, Any]:
+        return {"devices": await rawmote.smart_life.devices()}
+
     # The app itself ---------------------------------------------------------------------------
 
     @app.get("/{path:path}", include_in_schema=False)
@@ -173,3 +216,7 @@ def qr_svg(text: str) -> str:
     out = io.BytesIO()
     segno.make(text, error="m").save(out, kind="svg", xmldecl=False, svgns=True, omitsize=True, border=2, light="#fff")
     return out.getvalue().decode()
+
+
+def qr_png(text: str) -> str:
+    return segno.make(text, error="m").png_data_uri(scale=12, border=4)
