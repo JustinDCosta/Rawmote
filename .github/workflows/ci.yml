@@ -27,3 +27,11 @@ jobs:
       - run: ruff check .
       - run: ruff format --check .
       - run: pytest -q
+
+  agent:
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/dotnet/sdk:10.0
+    steps:
+      - uses: actions/checkout@v7
+      - run: dotnet test laptop/agent.tests
+      - run: dotnet build laptop/agent -c Release
