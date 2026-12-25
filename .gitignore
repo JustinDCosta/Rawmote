@@ -1,0 +1,19 @@
+# Local settings and data
+.env
+/data/
+
+# Built files
+/web/dist/
+/laptop/dist/
+/laptop/unlock/build/
+bin/
+obj/
+*.egg-info/
+
+# Tools
+node_modules/
+__pycache__/
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.tsbuildinfo
