@@ -1,28 +1,24 @@
-import { Icon } from '../icons'
-import { changeLook, THEMES, TINTS, useLook } from '../look'
-import { Group, Page, Segments } from '../ui'
-import { Laptop } from './Laptop'
+import { changeLook, COLOURS, THEMES, useLook } from '../look'
+import { clock } from '../time'
+import { Choice, Page } from '../ui'
+import { Case, Words } from './Laptop'
 
 export function Appearance() {
-  const { theme, tint } = useLook()
+  const { theme, colour } = useLook()
   return (
     <Page title="Appearance" back="#/settings">
-      <Laptop />
-      <Group>
-        <div className="cell-text">
-          <Segments label="Appearance" value={theme} options={THEMES} onChange={(theme) => changeLook({ theme })} />
-        </div>
-      </Group>
-      <Group title="Colour">
-        <div className="cell-text swatches" role="radiogroup" aria-label="Colour">
-          {TINTS.map((name) => (
-            <label key={name} data-tint={name}>
-              <input type="radio" name="tint" aria-label={name} checked={name === tint} onChange={() => changeLook({ tint: name })} />
-              <Icon name="check" size={18} />
-            </label>
-          ))}
-        </div>
-      </Group>
+      <div aria-hidden="true">
+        <Case lit light="on">
+          <Words big="On" small={`since ${clock(Date.now() / 1000)}`} />
+        </Case>
+      </div>
+      <Choice label="Theme" value={theme} options={THEMES} onChange={(theme) => changeLook({ theme })} />
+      <Choice
+        label="Colour"
+        value={colour}
+        options={COLOURS.map((name) => [name, <i className="dot" data-colour={name} role="img" aria-label={name} />])}
+        onChange={(colour) => changeLook({ colour })}
+      />
     </Page>
   )
 }

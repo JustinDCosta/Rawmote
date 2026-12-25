@@ -1,20 +1,20 @@
-/** How the app looks on this phone: light or dark, and in which colour. */
+/** How the app looks on this phone: light or dark, and the colour of everything that has power. */
 import { useSyncExternalStore } from 'react'
 
 export const THEMES = [['system', 'Automatic'], ['light', 'Light'], ['dark', 'Dark']] as const
-export const TINTS = ['blue', 'purple', 'pink', 'red', 'orange', 'yellow', 'green', 'graphite'] as const
+export const COLOURS = ['yellow', 'orange', 'red', 'pink', 'purple', 'blue', 'green', 'grey'] as const
 
 export interface Look {
   theme: (typeof THEMES)[number][0]
-  tint: (typeof TINTS)[number]
+  colour: (typeof COLOURS)[number]
 }
 
 const KEPT = 'rawmote.look'
 /** The colour around the page, such as behind the clock of the phone. The same as --ground in the styles. */
-const GROUND = { light: '#f2f2f7', dark: '#000000' }
+const GROUND = { light: '#dde3e6', dark: '#0f1518' }
 const listeners = new Set<() => void>()
 
-let look: Look = { theme: 'system', tint: 'blue' }
+let look: Look = { theme: 'system', colour: 'yellow' }
 try {
   look = { ...look, ...JSON.parse(localStorage.getItem(KEPT) ?? '{}') }
 } catch {
@@ -22,8 +22,8 @@ try {
 }
 
 export function applyLook() {
-  const { theme, tint } = look
-  Object.assign(document.documentElement.dataset, { theme, tint })
+  const { theme, colour } = look
+  Object.assign(document.documentElement.dataset, { theme, colour })
   for (const scheme of ['light', 'dark'] as const)
     document.querySelector(`meta[name=theme-color][media*=${scheme}]`)?.setAttribute('content', GROUND[theme === 'system' ? scheme : theme])
 }
@@ -38,7 +38,7 @@ export function changeLook(part: Partial<Look>) {
 /** The colour of a lit button and of the icon on it, each on light and on dark ground, for what cannot read our styles. */
 export function buttonColours(): string[] {
   const probe = document.body.appendChild(document.createElement('i'))
-  const colours = ['--tint', '--on-tint'].flatMap((name) =>
+  const colours = ['--lamp', '--on-lamp'].flatMap((name) =>
     ['light', 'dark'].map((scheme) => {
       probe.style.cssText = `color-scheme: ${scheme}; color: var(${name})`
       const parts = getComputedStyle(probe).color.match(/\d+/g) ?? []

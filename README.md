@@ -11,7 +11,7 @@ Rawmote is a remote control for your own computer and the plug it hangs on. It r
 - **Turns the computer on.** Rawmote switches the plug on, waits until it has power, and sends the wake signal from inside your home.
 - **Unlocks it with your phone.** Once the computer is up, the phone asks for your fingerprint and Windows signs you in. If you turn the computer on by hand, nothing changes: your PIN, password or fingerprint reader works as always.
 - **Turns it off.** Sleep, shut down, restart or lock. The plug goes off as well once the computer is really down, if you want that.
-- **Watches a job for you.** Describe what has to be finished, in your own words. Rawmote takes a screenshot every 15 minutes (or 5, 30 or 60), and a model that can see decides whether the job is done. Free ones from Google, Groq and OpenRouter work, and so do your own OmniBridge or Ollama. Then the computer goes to sleep or shuts down, and the plug follows. You get a notification and two minutes to say "Keep It On".
+- **Watches a job for you.** Describe what has to be finished, in your own words. Rawmote takes a screenshot every 15 minutes (or 5, 30 or 60), and a model that can see decides whether the job is done. Free ones from Google, Groq and OpenRouter work, and so do your own OmniBridge or Ollama. Then the computer goes to sleep or shuts down, and the plug follows. You get a notification and two minutes to say "Keep it on".
 - **Listens to Google Home.** "Turn on Laptop" turns on the plug and the computer, "Turn off Laptop" shuts it down. Phrases of your own work too, such as "Let's get to work".
 - **Sits on your home screen.** A widget for Android shows how the computer is and turns it on and off, together with the plug.
 - **Switches any plug that works in the Smart Life app**, directly over your home network and not through the cloud.
@@ -71,17 +71,17 @@ This prints a link that works once. Open it on the phone, register your fingerpr
 
 ### 3. The computer
 
-In Rawmote, open the settings and tap **Add Computer**. You get one command to paste into PowerShell. It installs a small Windows service, allows the network card to wake the computer, and offers to set up the fingerprint unlock.
+In Rawmote, open the settings and tap **Add a computer**. You get one command to paste into PowerShell. It installs a small Windows service, allows the network card to wake the computer, and offers to set up the fingerprint unlock.
 
 One thing has to be done by hand: enable **Wake on LAN** in the BIOS of the computer. It is often under Power or Advanced.
 
 ### 4. The plug
 
-Add the plug in the **Smart Life** app first. Then tap **Add Plug** in Rawmote's settings, enter the user code from Smart Life and scan the QR code that appears. Rawmote fetches the key of the plug once and talks to the plug directly from then on.
+Add the plug in the **Smart Life** app first. Then tap **Add a plug** in Rawmote's settings, enter the user code from Smart Life and scan the QR code that appears. Rawmote fetches the key of the plug once and talks to the plug directly from then on.
 
 ### 5. Watching jobs
 
-Open **Screen Reading** in the settings and add at least one service. If you add several, you choose which one is asked first, and the others step in when it does not answer.
+Open **Screen reading** in the settings and add at least one service. If you add several, you choose which one is asked first, and the others step in when it does not answer.
 
 | Service | What is free (December 2026) | Good to know |
 | --- | --- | --- |
@@ -100,7 +100,7 @@ There are two ways. The first one takes three minutes and is enough for turning 
 #### With the plug
 
 1. In the Google Home app, link your **Smart Life** account and rename the plug to what you want to say, for example "Laptop".
-2. In Rawmote's settings, under **Voice Control**, switch on **Follow the Plug**.
+2. In Rawmote's settings, under **Voice control**, switch on **Follow the plug**.
 
 "Turn on Laptop" now switches the plug on. Rawmote notices this within a few seconds and wakes the computer. "Turn off Laptop" switches the plug off, and Rawmote shuts the computer down. An automation in the Google Home app does the same with words of your own.
 
@@ -121,7 +121,7 @@ docker compose up -d
 sudo tailscale funnel --bg --https=8443 --set-path=/rawmote http://127.0.0.1:8422
 ```
 
-The app shows the remaining steps under **Voice Control**, **Google Home**. You need a free project in Google's console, which only you can use.
+The app shows the remaining steps under **Voice control**, **Google Home**. You need a free project in Google's console, which only you can use.
 
 ### 7. The widget
 
@@ -151,7 +151,7 @@ If the sign-in screen ever misbehaves, start Windows in Safe Mode, where the unl
 ## Good to know
 
 - **The plug is switched off late on purpose**: 20 seconds after a laptop has gone down, 90 seconds for computers without a battery, because Windows may still be finishing updates.
-- **Unsaved work is safe.** A normal shutdown stops when a program objects, and the app shows it. Shutting down a locked computer closes everything, so Rawmote asks first. After a voice command it asks with a notification, unless you allow it under **Voice Control**.
+- **Unsaved work is safe.** A normal shutdown stops when a program objects, and the app shows it. Shutting down a locked computer closes everything, so Rawmote asks first. After a voice command it asks with a notification, unless you allow it under **Voice control**.
 - **A plug that cuts the power does not wake a laptop.** The laptop has a battery and needs the wake signal. The plug has to be on first, because most laptops ignore the signal when they run on battery. Rawmote does this in the right order.
 - **Smart App Control** has to be off in Windows 11, because Rawmote is not signed with a paid certificate.
 - The key of the plug comes from Tuya's servers through the QR sign-in that Tuya made for Home Assistant, with the public client ID of Home Assistant. Set `RAWMOTE_TUYA_CLIENT_ID` to use another one.
