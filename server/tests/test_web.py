@@ -68,6 +68,18 @@ async def test_a_wrong_code_is_explained(client):
     assert answer.json()["detail"] == "This code is not valid any more. Make a new one."
 
 
+async def test_a_plug_is_added_and_switched(phone, plug):
+    answer = await phone.post("/api/plugs", json={"name": "Desk plug", "deviceId": "bf0123456789abcdef", "key": "0123456789abcdef"})
+    plug_id = answer.json()["id"]
+    assert (await phone.post(f"/api/plugs/{plug_id}", json={"on": True})).status_code == 200
+    assert plug.on
+    plug.reachable = False
+    answer = await phone.post(f"/api/plugs/{plug_id}", json={"on": False})
+    assert (answer.status_code, answer.json()["detail"]) == (502, "The plug is not answering.")
+    await phone.delete(f"/api/plugs/{plug_id}")
+    assert (await phone.get("/api/state")).json()["plugs"] == []
+
+
 async def test_pages_and_headers(client):
     page = await client.get("/settings")
     assert "Rawmote" in page.text

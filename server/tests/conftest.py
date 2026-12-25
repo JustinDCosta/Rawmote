@@ -2,14 +2,39 @@ from __future__ import annotations
 
 import asyncio
 from pathlib import Path
+from typing import Any
 
 import pytest
 from softkey import SoftKey
 
 from rawmote.app import Rawmote
+from rawmote.plugs import PlugError
 from rawmote.settings import Settings
 
 ORIGIN = "https://home.example.ts.net:8420"
+
+
+class FakePlug:
+    """Stands in for the Tuya driver."""
+
+    def __init__(self) -> None:
+        self.on = False
+        self.reachable = True
+        self.address = "192.168.1.50"
+        self.history: list[bool] = []
+
+    def read(self, plug: dict[str, Any]) -> dict[str, Any]:
+        if not self.reachable or plug["address"] != self.address:
+            raise PlugError("The plug is not answering.")
+        return {"1": self.on, "19": 543 if self.on else 0}
+
+    def write(self, plug: dict[str, Any], on: bool) -> None:
+        self.read(plug)
+        self.on = on
+        self.history.append(on)
+
+    def locate(self, device_id: str) -> tuple[str, str] | None:
+        return (self.address, "3.3") if self.reachable else None
 
 
 @pytest.fixture
@@ -25,8 +50,13 @@ def settings(tmp_path: Path) -> Settings:
 
 
 @pytest.fixture
-def rawmote(settings: Settings) -> Rawmote:
-    return Rawmote(settings)
+def plug() -> FakePlug:
+    return FakePlug()
+
+
+@pytest.fixture
+def rawmote(settings: Settings, plug: FakePlug) -> Rawmote:
+    return Rawmote(settings, plug_driver=plug)
 
 
 @pytest.fixture
