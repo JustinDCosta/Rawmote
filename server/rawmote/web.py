@@ -56,6 +56,8 @@ class ComputerChanges(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=60)
     plugId: str | None = None
     cutPlug: bool | None = None
+    followPlug: bool | None = None
+    forceLocked: bool | None = None
 
 
 class NewService(BaseModel):
@@ -230,8 +232,9 @@ def build(rawmote: Rawmote) -> FastAPI:
             if changes["plugId"]:
                 plugs.get(changes["plugId"])
             store.update("computers", computer_id, plug_id=changes["plugId"])
-        if changes.get("cutPlug") is not None:
-            store.update("computers", computer_id, cut_plug=int(changes["cutPlug"]))
+        for option, column in {"cutPlug": "cut_plug", "followPlug": "follow_plug", "forceLocked": "force_locked"}.items():
+            if changes.get(option) is not None:
+                store.update("computers", computer_id, **{column: int(changes[option])})
         live.changed()
 
     @app.delete("/api/computers/{computer_id}", dependencies=signed_in)
@@ -243,17 +246,11 @@ def build(rawmote: Rawmote) -> FastAPI:
 
     @app.post("/api/computers/{computer_id}/up", dependencies=signed_in)
     async def turn_on(computer_id: str) -> None:
-        computers.get(computer_id)
-        power.start(computer_id, power.up(computer_id))
+        rawmote.turn_on(computer_id)
 
     @app.post("/api/computers/{computer_id}/down", dependencies=signed_in)
     async def turn_off(computer_id: str, body: Down) -> None:
-        computers.link(computer_id)
-        watch = watches.active(computer_id)
-        if watch and body.action != "restart":
-            await watches.stop(watch["id"], "Stopped watching: powered down by hand")
-        cut_plug = computers.get(computer_id)["cut_plug"] if body.cutPlug is None else body.cutPlug
-        power.start(computer_id, power.down(computer_id, body.action, cut_plug=bool(cut_plug), force=body.force))
+        await rawmote.turn_off(computer_id, body.action, cut_plug=body.cutPlug, force=body.force)
 
     @app.post("/api/computers/{computer_id}/dismiss", dependencies=signed_in)
     async def dismiss(computer_id: str) -> None:

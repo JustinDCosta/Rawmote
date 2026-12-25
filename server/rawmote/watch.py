@@ -108,7 +108,7 @@ class Watches:
         self._tidy()
         self.changed()
         if watch["status"] == "leaving":
-            await self._tell_computer(watch["computer_id"], "countdown_over")
+            await self.computers.tell(watch["computer_id"], "countdown_over")
         await self._stay_awake(watch["computer_id"], False)
 
     def look_now(self, watch_id: str) -> None:
@@ -139,14 +139,7 @@ class Watches:
                 del self._pokes[watch_id]
 
     async def _stay_awake(self, computer_id: str, on: bool) -> None:
-        await self._tell_computer(computer_id, "stay_awake", on=on)
-
-    async def _tell_computer(self, computer_id: str, do: str, **details: Any) -> None:
-        """Pass something on that is not worth failing for."""
-        try:
-            await self.computers.link(computer_id).ask(do, timeout=10, **details)
-        except (NotConnected, Refused) as error:
-            log.info("%s: %r", do, error)
+        await self.computers.tell(computer_id, "stay_awake", on=on)
 
     # The loop -----------------------------------------------------------------
 
@@ -232,7 +225,8 @@ class Watches:
         await self.push.send(
             "Finished", f"{verdict.seen}. {name} {GOING[watch['then_do']]} {when}.", tag=watch_id, watchId=watch_id, canKeep=True
         )
-        if await self._objected(computer_id, f"Finished: {verdict.seen}. This computer {GOING[watch['then_do']]} {when}."):
+        text = f"Finished: {verdict.seen}. This computer {GOING[watch['then_do']]} {when}."
+        if await self.computers.objected(computer_id, text, self.GRACE):
             await self.stop(watch_id, f"Finished: {verdict.seen}. Kept on from the computer")
             return
         await asyncio.sleep(max(0, down_at - time.time()))
@@ -251,14 +245,6 @@ class Watches:
             problem = self.power.jobs.get(computer_id, {}).get("error") or "It came straight back on, so the plug stays on."
             await self.push.send(f"{name} is finished, but", problem, tag=watch_id)
             await self.stop(watch_id, f"Finished: {verdict.seen}. {problem}")
-
-    async def _objected(self, computer_id: str, text: str) -> bool:
-        """Show the countdown on the computer itself. True if someone there cancels it."""
-        try:
-            answer = await self.computers.link(computer_id).ask("countdown", text=text, seconds=self.GRACE, timeout=self.GRACE + 15)
-            return bool(answer.get("cancelled"))
-        except (NotConnected, Refused):
-            return False
 
     # Screenshots ----------------------------------------------------------------
 

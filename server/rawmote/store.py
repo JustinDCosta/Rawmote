@@ -59,7 +59,11 @@ CREATE TABLE IF NOT EXISTS subscriptions (
 
 # Columns that came later. Databases of any age get the ones they lack.
 ADDED = {
-    "computers": {"cut_plug": "INTEGER NOT NULL DEFAULT 1"},
+    "computers": {
+        "cut_plug": "INTEGER NOT NULL DEFAULT 1",
+        "follow_plug": "INTEGER NOT NULL DEFAULT 0",
+        "force_locked": "INTEGER NOT NULL DEFAULT 0",
+    },
 }
 
 EVENTS_KEPT = 500
