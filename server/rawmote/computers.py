@@ -159,11 +159,11 @@ class Computers:
             self.store.put(f"battery:{link.computer_id}", link.battery)
         self.changed()
 
-    async def until(self, computer_id: str, *, connected: bool, seconds: float) -> bool:
-        """Wait for a computer to connect or to go. Returns False when time runs out."""
+    async def until(self, computer_id: str, *, connected: bool, seconds: float, unless: asyncio.Event | None = None) -> bool:
+        """Wait for a computer to connect or to go. Returns False when time runs out or `unless` happens."""
         deadline = time.monotonic() + seconds
         while self.is_connected(computer_id) != connected:
-            if time.monotonic() >= deadline:
+            if time.monotonic() >= deadline or (unless and unless.is_set()):
                 return False
             await asyncio.sleep(0.2)
         return True

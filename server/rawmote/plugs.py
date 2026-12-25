@@ -7,14 +7,16 @@ import logging
 import secrets
 import time
 from collections.abc import Callable
-from typing import Any, Protocol
+from typing import Any, Literal, Protocol
 
 from .store import Store
 
 log = logging.getLogger(__name__)
 
 SWITCH, POWER = "1", "19"  # data points used by Tuya sockets; power comes in tenths of a watt
-POLL_OPEN, POLL_IDLE = 10, 60
+
+# Who switched a plug: a power job of ours, a person in the app, or anything else, such as the button on it.
+By = Literal["job", "hand", "elsewhere"]
 
 
 class PlugError(Exception):
@@ -74,6 +76,7 @@ class Plugs:
         self.changed = changed
         self.driver = driver or TuyaDriver()
         self.readings: dict[str, dict[str, Any]] = {}
+        self.on_switched: list[Callable[[str, bool, By], None]] = []
         self._locks: dict[str, asyncio.Lock] = {}
 
     def all(self) -> list[dict[str, Any]]:
@@ -106,25 +109,37 @@ class Plugs:
     async def refresh(self, plug_id: str) -> dict[str, Any]:
         async with self._lock(plug_id):
             plug = self.get(plug_id)
+            before = self.readings.get(plug_id, {}).get("on")
             try:
                 self._note(plug_id, await self._talk(plug, self.driver.read))
             except PlugError:
                 self.readings[plug_id] = {"online": False, "on": None, "watts": None}
                 self.changed()
                 raise
-            return self.readings[plug_id]
+            reading = self.readings[plug_id]
+            # After an outage nobody can tell whether it was switched or just came back that way.
+            if before is not None and reading["on"] != before:
+                self._tell(plug_id, reading["on"], "elsewhere")
+            return reading
 
-    async def switch(self, plug_id: str, on: bool) -> None:
+    async def switch(self, plug_id: str, on: bool, *, by: By, unless: asyncio.Event | None = None) -> None:
+        """Switch a plug, `unless` that was overtaken by events while an earlier request was still being served."""
         async with self._lock(plug_id):
+            if unless and unless.is_set():
+                return
             plug = self.get(plug_id)
             await self._talk(plug, lambda p: self.driver.write(p, on))
             self._note(plug_id, {SWITCH: on})
+            self._tell(plug_id, on, by)
 
     async def is_on(self, plug_id: str) -> bool:
         return bool((await self.refresh(plug_id))["on"])
 
-    async def poll(self, someone_is_looking: Callable[[], bool]) -> None:
-        """Keep readings fresh: often while the app is open, rarely otherwise."""
+    def known_off(self, plug_id: str) -> bool:
+        return self.readings.get(plug_id, {}).get("on") is False
+
+    async def poll(self, pause: Callable[[], float]) -> None:
+        """Keep readings fresh. `pause` says how many seconds may pass between two looks."""
         while True:
             for plug in self.all():
                 try:
@@ -134,7 +149,7 @@ class Plugs:
                 except KeyError:
                     pass  # removed while we were looking
             waited = 0
-            while waited < (POLL_OPEN if someone_is_looking() else POLL_IDLE):
+            while waited < pause():
                 await asyncio.sleep(1)
                 waited += 1
 
@@ -167,6 +182,10 @@ class Plugs:
         self.readings[plug_id] = reading
         if reading != before:
             self.changed()
+
+    def _tell(self, plug_id: str, on: bool, by: By) -> None:
+        for listener in self.on_switched:
+            listener(plug_id, on, by)
 
     def _lock(self, plug_id: str) -> asyncio.Lock:
         return self._locks.setdefault(plug_id, asyncio.Lock())

@@ -11,7 +11,7 @@ from typing import Any
 
 from . import wake
 from .computers import Computers, NotConnected, Refused
-from .plugs import PlugError, Plugs
+from .plugs import By, PlugError, Plugs
 
 log = logging.getLogger(__name__)
 
@@ -43,14 +43,17 @@ class Power:
         self.send_signal = send_signal
         self.jobs: dict[str, dict[str, Any]] = {}
         self.on_ready: Callable[[dict[str, Any]], Awaitable[None]] | None = None
-        self._tasks: dict[str, asyncio.Task[bool]] = {}
+        self._tasks: dict[str, asyncio.Future[bool]] = {}
+        self._decided: dict[str, asyncio.Event] = {}
+        plugs.on_switched.append(self._plug_switched)
 
-    def start(self, computer_id: str, work: Awaitable[bool]) -> None:
+    def start(self, computer_id: str, work: Awaitable[bool]) -> asyncio.Future[bool]:
         """Run a power job in the background. A new one replaces the old one."""
         running = self._tasks.get(computer_id)
         if running:
             running.cancel()
-        self._tasks[computer_id] = asyncio.ensure_future(work)
+        task = self._tasks[computer_id] = asyncio.ensure_future(work)
+        return task
 
     def busy(self, computer_id: str) -> bool:
         job = self.jobs.get(computer_id)
@@ -63,6 +66,26 @@ class Power:
     def _done(self, computer_id: str) -> None:
         self.jobs.pop(computer_id, None)
         self.changed()
+
+    def _about_to_cut(self) -> list[tuple[str, dict[str, Any]]]:
+        """Jobs that are counting down to cutting a plug, or that could not cut it."""
+        return [(computer_id, job) for computer_id, job in self.jobs.items() if job["kind"] == "down" and job["step"] == "plug"]
+
+    @property
+    def counting_down(self) -> bool:
+        return any(not job["error"] for _, job in self._about_to_cut())
+
+    def _plug_switched(self, plug_id: str, on: bool, by: By) -> None:
+        """Whoever switches a plug has decided about it, so no countdown may do so afterwards."""
+        if by == "job":
+            return
+        for computer_id, job in self._about_to_cut():
+            if self.computers.get(computer_id)["plug_id"] != plug_id:
+                continue
+            if job["error"]:
+                self._done(computer_id)
+            else:
+                self._decided[computer_id].set()
 
     def dismiss(self, computer_id: str) -> None:
         if not self.busy(computer_id):
@@ -77,7 +100,7 @@ class Power:
         if computer["plug_id"]:
             try:
                 if not await self.plugs.is_on(computer["plug_id"]):
-                    await self.plugs.switch(computer["plug_id"], True)
+                    await self.plugs.switch(computer["plug_id"], True, by="job")
                     await asyncio.sleep(self.PLUG_SETTLES)
             except PlugError as error:
                 self._job(computer_id, note=f"{error} Trying the wake signal anyway.")
@@ -144,18 +167,27 @@ class Power:
             if not await self.computers.until(computer_id, connected=True, seconds=self.GIVE_UP_WAKING):
                 self._job(computer_id, error=f"{name} has not come back yet.")
                 return False
-        elif cut_plug and computer["plug_id"]:
+        elif cut_plug and computer["plug_id"] and not await self._plug_is_off(computer["plug_id"]):
             wait = self.BEFORE_CUTTING if self.computers.view(computer)["battery"] else self.BEFORE_CUTTING_BARE
+            decided = self._decided[computer_id] = asyncio.Event()
             self._job(computer_id, step="plug", until=time.time() + wait)
-            if await self.computers.until(computer_id, connected=True, seconds=wait):
+            if await self.computers.until(computer_id, connected=True, seconds=wait, unless=decided):
                 self.computers.store.log("on", f"{name} came straight back on, so the plug stays on", computer_id)
                 self._done(computer_id)
                 return False
             try:
-                await self.plugs.switch(computer["plug_id"], False)
-                self.computers.store.log("plug", f"{self.plugs.get(computer['plug_id'])['name']} switched off", computer_id)
+                await self.plugs.switch(computer["plug_id"], False, by="job", unless=decided)
+                if not decided.is_set():
+                    self.computers.store.log("plug", f"{self.plugs.get(computer['plug_id'])['name']} switched off", computer_id)
             except PlugError as error:
                 self._job(computer_id, error=f"{name} is down, but the plug is still on. {error}")
                 return False
         self._done(computer_id)
         return True
+
+    async def _plug_is_off(self, plug_id: str) -> bool:
+        """Asks the plug itself, because the last reading can be a minute old."""
+        try:
+            return not await self.plugs.is_on(plug_id)
+        except PlugError:
+            return False

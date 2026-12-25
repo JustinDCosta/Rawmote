@@ -148,6 +148,19 @@ async def test_a_plug_joins_the_only_computer(phone, rawmote, computer, plug):
     assert rawmote.computers.get(computer.id)["plug_id"] is None
 
 
+async def test_the_switch_in_the_app_stops_the_countdown(phone, rawmote, computer, plugged, plug):
+    plug.on = True
+    await computer.connect()
+    await phone.post(f"/api/computers/{computer.id}/down", json={"action": "sleep", "cutPlug": True})
+    await eventually(lambda: rawmote.power.jobs.get(computer.id, {}).get("step") == "plug")
+    assert (await phone.post(f"/api/plugs/{plugged}", json={"on": False})).status_code == 200
+    await eventually(lambda: not rawmote.power.jobs, seconds=0.3)
+    assert [event["text"] for event in (await phone.get("/api/activity")).json()][:2] == [
+        "Desk plug switched off",
+        "Workbench went to sleep",
+    ]
+
+
 async def test_a_bad_bridge_address_changes_nothing(phone, rawmote):
     rawmote.bridge.configure(url="http://good.test", key="good")
     rawmote.bridge._transport = httpx.MockTransport(lambda _: httpx.Response(401))

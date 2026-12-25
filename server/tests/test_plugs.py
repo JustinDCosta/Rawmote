@@ -23,7 +23,7 @@ async def test_the_address_is_found_and_followed_when_it_moves(rawmote, plug):
     plug_id = await rawmote.plugs.add("Desk plug", DEVICE, KEY)
     assert rawmote.plugs.get(plug_id)["address"] == "192.168.1.50"
     plug.address = "192.168.1.77"
-    await rawmote.plugs.switch(plug_id, True)
+    await rawmote.plugs.switch(plug_id, True, by="hand")
     assert plug.on
     assert rawmote.plugs.get(plug_id)["address"] == "192.168.1.77"
 
@@ -38,7 +38,7 @@ async def test_adding_the_same_plug_again_updates_it(rawmote, plug):
 
 async def test_what_the_app_sees(rawmote, plug):
     plug_id = await rawmote.plugs.add("Desk plug", DEVICE, KEY)
-    await rawmote.plugs.switch(plug_id, True)
+    await rawmote.plugs.switch(plug_id, True, by="hand")
     await rawmote.plugs.refresh(plug_id)
     view = rawmote.snapshot()["plugs"][0]
     assert view == {"id": plug_id, "name": "Desk plug", "online": True, "on": True, "watts": 54.3}
@@ -47,6 +47,24 @@ async def test_what_the_app_sees(rawmote, plug):
     with pytest.raises(PlugError):
         await rawmote.plugs.refresh(plug_id)
     assert rawmote.snapshot()["plugs"][0]["online"] is False
+
+
+async def test_who_switched_it(rawmote, plug):
+    told = []
+    rawmote.plugs.on_switched.append(lambda plug_id, on, by: told.append((on, by)))
+    plug_id = await rawmote.plugs.add("Desk plug", DEVICE, KEY)
+    await rawmote.plugs.switch(plug_id, True, by="hand")
+    await rawmote.plugs.refresh(plug_id)
+    assert told == [(True, "hand")]
+    plug.on = False
+    await rawmote.plugs.refresh(plug_id)
+    assert told[1:] == [(False, "elsewhere")]
+    plug.reachable = False
+    with pytest.raises(PlugError):
+        await rawmote.plugs.refresh(plug_id)
+    plug.reachable = plug.on = True
+    await rawmote.plugs.refresh(plug_id)
+    assert len(told) == 2, "a plug that comes back from an outage was not switched by anybody"
 
 
 class SimulatedPlug(threading.Thread):
