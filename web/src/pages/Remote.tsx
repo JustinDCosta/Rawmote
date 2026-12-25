@@ -145,6 +145,12 @@ function Controls({ computer, plug, bridge, turnOn }: ControlsProps) {
   }
 
   if (watch?.status === 'leaving') return <section className="controls pad">{lampKey('Keep it on', stopWatching)}</section>
+  if (job?.step === 'plug' && job.kind === 'down' && plug)
+    return (
+      <section className="controls pad">
+        <Key icon="plug" onPress={() => post(`/api/plugs/${plug.id}`, { on: true })}>Keep the plug on</Key>
+      </section>
+    )
   if (job) return null
 
   const canUnlock = isWaiting(computer) && computer.unlock
