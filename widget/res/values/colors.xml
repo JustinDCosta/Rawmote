@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ground">#f2f2f7</color>
+    <color name="cell">#ffffff</color>
+    <color name="label">#000000</color>
+    <color name="label_2">#6a6a6f</color>
+    <color name="rest">#e9e9eb</color>
+    <color name="plug">#ff9500</color>
+    <color name="icon_ground">#f1f1f5</color>
+    <color name="tint">#0071e3</color>
+    <bool name="light">true</bool>
+</resources>
