@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { call, explain } from '../api'
 import { clock, day, useNow } from '../time'
 import type { Activity as Entry } from '../types'
-import { Page } from '../ui'
+import { Group, Page } from '../ui'
 
 export function Activity() {
   const now = useNow(60)
@@ -17,19 +17,18 @@ export function Activity() {
   return (
     <Page title="Activity">
       {problem && <p>{problem}</p>}
-      {entries?.length === 0 && <p>Nothing has happened yet.</p>}
+      {entries?.length === 0 && <p className="quiet">Nothing has happened yet.</p>}
       {days.map(([name, list]) => (
-        <section className="log" key={name}>
-          <h2>{name}</h2>
+        <Group key={name} title={name}>
           <ol>
             {list!.map((entry) => (
-              <li key={entry.id}>
+              <li key={entry.id} className="row">
                 <time>{clock(entry.at)}</time>
-                <span>{entry.text}</span>
+                <span className="row-text">{entry.text}</span>
               </li>
             ))}
           </ol>
-        </section>
+        </Group>
       ))}
     </Page>
   )

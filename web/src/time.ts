@@ -20,6 +20,10 @@ const daysAgo = (then: number, now: number) => Math.round((startOfDay(now) - sta
 export const clock = (seconds: number) =>
   new Date(seconds * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 
+/** "Friday 25 December", as on a lock screen. */
+export const longDay = (seconds: number) =>
+  new Date(seconds * 1000).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })
+
 /** "Today", "Yesterday", "Monday" or "12 December". */
 export function day(then: number, now: number): string {
   const days = daysAgo(then, now)

@@ -1,90 +1,74 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { picture } from '../api'
 import { Icon } from '../icons'
-import { countdown, moment, useNow } from '../time'
-import type { Computer, Job } from '../types'
+import { clock, countdown, longDay, useNow } from '../time'
+import type { Computer } from '../types'
+import { Spinner } from '../ui'
 
-const STATES = { on: 'On', locked: 'Locked', signin: 'Signed out', asleep: 'Asleep', off: 'Off', lost: 'Not connected' }
-const LEAVING = { sleep: 'Going to sleep', shutdown: 'Shutting down', restart: 'Restarting' }
+/** The computer as it stands there. Its display shows what the real one is doing. */
+export function Laptop({ computer }: { computer?: Computer }) {
+  return (
+    <div className="laptop">
+      <div className="lid">{computer ? <Display computer={computer} /> : <div className="screen"><Desktop /></div>}</div>
+      <div className="deck" />
+    </div>
+  )
+}
 
-/** The computer, drawn as what it is. Its screen shows how it is doing. */
-export function Laptop({ computer }: { computer: Computer }) {
-  const { state, job, watch } = computer
+function Display({ computer: { state, job, watch } }: { computer: Computer }) {
   const now = useNow(1)
-  const up = state === 'on' || state === 'locked' || state === 'signin'
   const shots = watch?.checks[0]?.shots ?? []
+  const leaving = watch?.status === 'leaving' && watch.downAt
+  const working = job && !job.error && job.step !== 'plug'
 
-  let screen: ReactNode
-  if (job?.error) screen = <Trouble job={job} />
-  else if (watch?.status === 'leaving' && watch.downAt)
-    screen = <Words big={countdown(watch.downAt, now)} small={watch.thenDo === 'sleep' ? 'until it goes to sleep' : 'until it shuts down'} />
-  else if (job) screen = <Progress job={job} now={now} />
-  else if (watch && shots.length) screen = <Screenshots watchId={watch.id} names={shots} />
-  else screen = <Resting computer={computer} now={now} />
+  // It lights up when the computer turns on, not each time somebody comes back to this page.
+  const [before] = useState(state)
+  const [changed, setChanged] = useState(false)
+  if (state !== before && !changed) setChanged(true)
 
+  let picture: ReactNode
+  if (state === 'on') picture = watch && shots.length ? <Screenshots watchId={watch.id} names={shots} /> : <Desktop />
+  else if (state === 'locked' || state === 'signin') picture = <LockScreen now={now} />
   return (
-    <div className={`laptop ${up && !job ? 'lit' : 'dark'}`}>
-      <div className="screen" aria-live="polite">{screen}</div>
-      <div className="base">
-        <i className={up ? 'on' : state === 'asleep' ? 'breathing' : ''} />
-      </div>
-    </div>
-  )
-}
-
-function Words({ big, small, note }: { big: ReactNode; small?: ReactNode; note?: ReactNode }) {
-  return (
-    <div className="words">
-      <strong>{big}</strong>
-      {small && <span>{small}</span>}
-      {note && <small>{note}</small>}
-    </div>
-  )
-}
-
-function Resting({ computer, now }: { computer: Computer; now: number }) {
-  const { state, since, battery } = computer
-  const when = moment(since, now)
-  return (
-    <>
-      <Words big={STATES[state]} small={state === 'lost' ? `Last seen ${when}` : `since ${when}`} />
-      {battery && (
-        <p className="battery">
-          {battery.percent} %{battery.charging && state !== 'lost' ? ', charging' : ''}
-        </p>
+    <div className={`screen${working || leaving ? ' dimmed' : ''}${changed ? ' changed' : ''}`}>
+      {picture}
+      {leaving ? (
+        <div className="lock-screen">
+          <time>{countdown(leaving, now)}</time>
+        </div>
+      ) : (
+        (working || (job?.kind === 'up' && !job.error)) && <Spinner />
       )}
-    </>
+    </div>
   )
 }
 
-function Progress({ job, now }: { job: Job; now: number }) {
-  const seconds = Math.max(0, Math.floor(now - job.startedAt))
-  const going = LEAVING[job.action ?? 'sleep']
-  const words = {
-    plug: job.kind === 'up' ? ['Turning on', 'Switching the plug on'] : ['Down', `The plug goes off in ${countdown(job.until ?? now, now)}`],
-    signal: ['Waking up', `Wake signal sent, waiting for Windows. ${seconds} s`],
-    asking: [going, ''],
-    leaving: [going, `Waiting for Windows to finish. ${seconds} s`],
-    returning: [going, `Waiting for Windows to come back. ${seconds} s`],
-  }[job.step]
-  return (
-    <>
-      <Words big={words[0]} small={words[1]} note={job.note} />
-      <div className="running" />
-    </>
-  )
-}
+const Wallpaper = () => (
+  <svg className="wallpaper" viewBox="0 0 160 100" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <path d="M0 58C28 34 58 30 92 46s50 14 68-6v60H0Z" />
+    <path d="M0 74c24-20 54-20 84-6s54 12 76-8v40H0Z" />
+    <path d="M0 90c30-16 62-12 90-4s50 8 70-6v20H0Z" />
+  </svg>
+)
 
-function Trouble({ job }: { job: Job }) {
-  const big = { plug: 'Plug still on', signal: 'No answer', asking: 'Still on', leaving: 'Still on', returning: 'Not back yet' }
-  return (
-    <Words
-      big={job.kind === 'up' ? 'No answer' : big[job.step]}
-      small={job.error}
-      note={job.kind === 'up' && 'Is the network cable in, and Wake on LAN switched on in the BIOS?'}
-    />
-  )
-}
+const Desktop = () => (
+  <>
+    <Wallpaper />
+    <div className="taskbar" aria-hidden="true">
+      <i /><i /><i /><i /><i />
+    </div>
+  </>
+)
+
+const LockScreen = ({ now }: { now: number }) => (
+  <>
+    <Wallpaper />
+    <div className="lock-screen" aria-hidden="true">
+      <time>{clock(now)}</time>
+      <span>{longDay(now)}</span>
+    </div>
+  </>
+)
 
 /** The newest look at the real screen. Several screens can be stepped through; a tap enlarges. */
 function Screenshots({ watchId, names }: { watchId: string; names: string[] }) {
@@ -109,7 +93,7 @@ function Screenshots({ watchId, names }: { watchId: string; names: string[] }) {
     }
   }, [watchId, name])
 
-  if (!address) return null
+  if (!address) return <Desktop />
   return (
     <>
       <button className="shot" aria-label="Enlarge the screenshot" onClick={() => setLarge(true)}>
@@ -118,7 +102,7 @@ function Screenshots({ watchId, names }: { watchId: string; names: string[] }) {
       {names.length > 1 && (
         <div className="screens">
           {names.map((other, index) => (
-            <button key={other} aria-pressed={index === chosen} onClick={() => choose(index)}>
+            <button key={other} aria-label={`Screen ${index + 1}`} aria-pressed={index === chosen} onClick={() => choose(index)}>
               {index + 1}
             </button>
           ))}
@@ -128,7 +112,7 @@ function Screenshots({ watchId, names }: { watchId: string; names: string[] }) {
         <dialog className="viewer" ref={(dialog) => { if (dialog && !dialog.open) dialog.showModal() }} onClose={() => setLarge(false)}>
           <form method="dialog">
             <button className="round" aria-label="Close">
-              <Icon name="close" />
+              <Icon name="close" size={20} />
             </button>
           </form>
           <div>

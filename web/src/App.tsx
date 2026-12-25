@@ -1,29 +1,16 @@
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useSyncExternalStore } from 'react'
 import { session } from './api'
 import { useLive } from './live'
 import { Activity } from './pages/Activity'
 import { BridgeSettings } from './pages/BridgeSettings'
 import { AddComputer, ComputerSettings } from './pages/ComputerSettings'
+import { Phones } from './pages/Phones'
 import { AddPlug, PlugSettings } from './pages/PlugSettings'
 import { Remote } from './pages/Remote'
 import { Settings } from './pages/Settings'
 import { Welcome } from './pages/Welcome'
-import { Messages } from './ui'
-
-const readRoute = () => location.hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(decodeURIComponent)
-
-function useRoute() {
-  const [route, setRoute] = useState(readRoute)
-  useEffect(() => {
-    const update = () => {
-      setRoute(readRoute())
-      scrollTo(0, 0)
-    }
-    window.addEventListener('hashchange', update)
-    return () => window.removeEventListener('hashchange', update)
-  }, [])
-  return route
-}
+import { useRoute } from './route'
+import { Messages, Spinner } from './ui'
 
 export function App() {
   const route = useRoute()
@@ -34,8 +21,7 @@ export function App() {
 function SignedIn({ route }: { route: string[] }) {
   const { state, connected } = useLive()
   const [page, kind, id] = route
-  if (!state)
-    return <main className="page waiting">{!connected && <p>Your server cannot be reached. Is Tailscale on?</p>}</main>
+  if (!state) return <main className="page waiting">{!connected && <p>Your server cannot be reached. Is Tailscale on?</p>}</main>
 
   let content
   const computer = state.computers.find((entry) => entry.id === id)
@@ -43,16 +29,21 @@ function SignedIn({ route }: { route: string[] }) {
   if (page === 'activity') content = <Activity />
   else if (page === 'settings') {
     if (kind === 'bridge') content = <BridgeSettings bridge={state.bridge} />
+    else if (kind === 'phones') content = <Phones />
     else if (kind === 'computer' && !id) content = <AddComputer state={state} />
     else if (kind === 'computer' && computer) content = <ComputerSettings key={id} computer={computer} state={state} />
-    else if (kind === 'plug' && !id) content = <AddPlug plugs={state.plugs} />
+    else if (kind === 'plug' && !id) content = <AddPlug />
     else if (kind === 'plug' && plug) content = <PlugSettings plug={plug} />
     else content = <Settings state={state} />
   } else content = <Remote state={state} errand={page === 'do' ? route.slice(1).join('/') : ''} />
 
   return (
     <>
-      {!connected && <p className="offline" role="status">Reconnecting to your server</p>}
+      {!connected && (
+        <p className="offline" role="status">
+          <Spinner /> Reconnecting
+        </p>
+      )}
       {content}
     </>
   )

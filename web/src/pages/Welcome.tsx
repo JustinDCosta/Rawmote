@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { call } from '../api'
 import { canUseFingerprint, guessPhoneName, join, signIn } from '../passkey'
-import { Field, Key } from '../ui'
+import { Button, Group, Row } from '../ui'
+import { Laptop } from './Laptop'
 
 /** Shown until this phone is signed in. `code` comes from a join link. */
 export function Welcome({ code: given }: { code: string }) {
@@ -22,48 +23,40 @@ export function Welcome({ code: given }: { code: string }) {
   }
 
   return (
-    <main className="welcome">
-      <Lamp />
-      <h1>Rawmote</h1>
-      <p className="tagline">
-        Your devices.
-        <br />
-        Your command.
-        <br />
-        Anywhere.
-      </p>
+    <main className="page welcome">
+      <Laptop />
+      <div className="intro">
+        <h1>Rawmote</h1>
+        <p>
+          Your devices. Your command. <br />
+          Anywhere.
+        </p>
+      </div>
       {!canUseFingerprint() ? (
         <p>This browser cannot use fingerprints. Open Rawmote in Chrome, or in Safari on an iPhone.</p>
       ) : joining || known === false ? (
-        <div className="pad">
-          {!given && (
-            <Field label="Code" hint="From a phone that is signed in, or from the server.">
-              <input value={code} autoCapitalize="characters" autoComplete="off" spellCheck={false} onChange={(event) => setCode(event.target.value)} />
-            </Field>
-          )}
-          <Field label="Name of this phone">
-            <input value={name} maxLength={60} onChange={(event) => setName(event.target.value)} />
-          </Field>
-          <Key kind="main" icon="fingerprint" disabled={!code.trim()} onPress={register}>Register my fingerprint</Key>
-          {known && <Key onPress={() => setJoining(false)}>This phone is registered already</Key>}
-        </div>
+        <>
+          <Group footer={given ? undefined : 'The code comes from a phone that is signed in, or from the server.'}>
+            {!given && (
+              <Row title="Code">
+                <input aria-label="Code" value={code} autoCapitalize="characters" autoComplete="off" spellCheck={false} onChange={(event) => setCode(event.target.value)} />
+              </Row>
+            )}
+            <Row title="Name of This Phone">
+              <input aria-label="Name of this phone" value={name} maxLength={60} onChange={(event) => setName(event.target.value)} />
+            </Row>
+          </Group>
+          <div className="actions">
+            <Button kind="main" icon="fingerprint" disabled={!code.trim()} onPress={register}>Register My Fingerprint</Button>
+            {known && <Button onPress={() => setJoining(false)}>This Phone Is Registered Already</Button>}
+          </div>
+        </>
       ) : (
-        <div className="pad">
-          <Key kind="main" icon="fingerprint" onPress={signIn}>Sign in</Key>
-          <Key onPress={() => setJoining(true)}>I have a code for a new phone</Key>
+        <div className="actions">
+          <Button kind="main" icon="fingerprint" onPress={signIn}>Sign In</Button>
+          <Button onPress={() => setJoining(true)}>Add This Phone With a Code</Button>
         </div>
       )}
     </main>
-  )
-}
-
-function Lamp() {
-  return (
-    <div className="laptop lit small" aria-hidden="true">
-      <div className="screen" />
-      <div className="base">
-        <i className="on" />
-      </div>
-    </div>
   )
 }

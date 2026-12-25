@@ -1,32 +1,57 @@
-import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { explain } from './api'
 import { Icon, type IconName } from './icons'
+import { goBack } from './route'
 
-// Messages ----------------------------------------------------------------------
+// Speaking up -------------------------------------------------------------------
 
 const Notify = createContext<(message: string) => void>(() => {})
 
 export const useNotify = () => useContext(Notify)
 
-/** Shows one message at a time at the bottom of the screen, for whatever just went wrong. */
+interface Question {
+  title: string
+  text?: string
+  /** What the button that goes ahead says. */
+  action: string
+}
+
+const Ask = createContext<(question: Question) => Promise<boolean>>(async () => false)
+
+/** Asks before something that cannot be taken back. */
+export const useConfirm = () => useContext(Ask)
+
+/** Shows one message at a time for whatever just went wrong, and one question at a time. */
 export function Messages({ children }: { children: ReactNode }) {
   const [message, setMessage] = useState('')
+  const [question, setQuestion] = useState<Question & { answer: (yes: boolean) => void }>()
   useEffect(() => {
     if (!message) return
     const timer = setTimeout(() => setMessage(''), 7000)
     return () => clearTimeout(timer)
   }, [message])
+
+  const ask = (asked: Question) => new Promise<boolean>((answer) => setQuestion({ ...asked, answer }))
   return (
     <Notify value={setMessage}>
-      {children}
-      <div className="messages" role="alert">
-        {message && (
-          <button className="message" onClick={() => setMessage('')}>
-            {message}
-            <Icon name="close" size={20} />
-          </button>
+      <Ask value={ask}>
+        {children}
+        {question && (
+          <Modal className="alert" label={question.title} onAnswer={(answer) => question.answer(answer === 'yes')} onGone={() => setQuestion(undefined)}>
+            <form method="dialog">
+              <h2>{question.title}</h2>
+              {question.text && <p>{question.text}</p>}
+              <div className="buttons">
+                <button className="button" value="no">Cancel</button>
+                <button className="button danger" value="yes">{question.action}</button>
+              </div>
+            </form>
+          </Modal>
         )}
-      </div>
+        <div role="alert">
+          {message && <button key={message} className="banner" onClick={() => setMessage('')}>{message}</button>}
+        </div>
+      </Ask>
     </Notify>
   )
 }
@@ -54,71 +79,70 @@ export function useAction() {
 
 // Controls ----------------------------------------------------------------------
 
-interface KeyProps {
-  children: ReactNode
-  onPress: () => Promise<unknown> | void
-  /** "lamp" turns something on. "main" is the most likely other choice. */
-  kind?: 'plain' | 'main' | 'lamp'
-  icon?: IconName
-  /** Asks for a second press, with this text, before anything happens. */
-  confirm?: string
-  disabled?: boolean
+export function Spinner() {
+  return (
+    <svg className="spinner" viewBox="0 0 24 24" aria-hidden="true">
+      {[1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.85].map((opacity, index) => (
+        <path key={index} d="M12 2.6v5" opacity={opacity} transform={`rotate(${index * 45} 12 12)`} />
+      ))}
+    </svg>
+  )
 }
 
-export function Key({ children, onPress, kind = 'plain', icon, confirm, disabled }: KeyProps) {
-  const { busy, run } = useAction()
-  const [asking, setAsking] = useState(false)
-  useEffect(() => {
-    if (!asking) return
-    const timer = setTimeout(() => setAsking(false), 3500)
-    return () => clearTimeout(timer)
-  }, [asking])
+interface ButtonProps {
+  children: ReactNode
+  onPress: () => Promise<unknown> | void
+  /** "main" for the one thing this screen is about. */
+  kind?: 'main' | 'danger' | 'small'
+  icon?: IconName
+  confirm?: Question
+  disabled?: boolean
+  /** Shows that it is still at it, for longer than the press itself takes. */
+  working?: boolean
+}
 
-  const press = () => {
-    if (confirm && !asking) return setAsking(true)
-    setAsking(false)
-    void run(async () => onPress())
+export function Button({ children, onPress, kind, icon, confirm, disabled, working }: ButtonProps) {
+  const { busy, run } = useAction()
+  const ask = useConfirm()
+  const active = busy || !!working
+  const press = async () => {
+    if (!confirm || (await ask(confirm))) void run(async () => onPress())
   }
   return (
-    <button className={`key ${kind}${asking ? ' asking' : ''}`} disabled={disabled || busy} aria-busy={busy} onClick={press}>
-      {icon && <Icon name={icon} />}
-      <span>{asking ? confirm : children}</span>
+    <button className={`button ${kind ?? ''}`} disabled={disabled || active} aria-busy={active} onClick={press}>
+      {active ? <Spinner /> : icon && <Icon name={icon} size={22} />}
+      {children}
     </button>
   )
 }
 
-export function Toggle({ label, on, onChange, disabled }: { label: string; on: boolean; onChange: (on: boolean) => void; disabled?: boolean }) {
+export function Switch({ label, on, onChange, disabled }: { label: string; on: boolean; onChange: (on: boolean) => void; disabled?: boolean }) {
   return (
-    <button className="toggle" role="switch" aria-checked={on} aria-label={label} disabled={disabled} onClick={() => onChange(!on)}>
+    <button className="switch" role="switch" aria-checked={on} aria-label={label} disabled={disabled} onClick={() => onChange(!on)}>
       <span />
     </button>
   )
 }
 
-export function Choice<T extends string | number>({ label, value, options, onChange }: { label: string; value: T; options: [T, string][]; onChange: (value: T) => void }) {
-  const name = useId()
-  return (
-    <fieldset className="choice">
-      <legend>{label}</legend>
-      <div>
-        {options.map(([option, text]) => (
-          <label key={option}>
-            <input type="radio" name={name} checked={option === value} onChange={() => onChange(option)} />
-            <span>{text}</span>
-          </label>
-        ))}
-      </div>
-    </fieldset>
-  )
+interface SegmentsProps<T> {
+  label: string
+  value: T
+  options: readonly (readonly [T, string])[]
+  onChange: (value: T) => void
 }
 
-export function Field({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) {
+export function Segments<T extends string | number>({ label, value, options, onChange }: SegmentsProps<T>) {
+  const name = useId()
+  const place = { '--count': options.length, '--chosen': options.findIndex(([option]) => option === value) } as CSSProperties
   return (
-    <label className="field">
-      <span>{label}</span>
-      {children}
-      {hint && <small>{hint}</small>}
-    </label>
+    <div className="segments" role="radiogroup" aria-label={label} style={place}>
+      {options.map(([option, text]) => (
+        <label key={option}>
+          <input type="radio" name={name} checked={option === value} onChange={() => onChange(option)} />
+          {text}
+        </label>
+      ))}
+    </div>
   )
 }
 
@@ -133,84 +157,128 @@ export function CopyText({ text, name }: { text: string; name: string }) {
       setTimeout(() => setDone(false), 2500)
     })
   return (
-    <div className="copy">
-      <code>{text}</code>
-      <div className="keys">
-        <Key icon={done ? 'check' : 'copy'} onPress={copy}>
-          {done ? 'Copied' : 'Copy'}
-        </Key>
-        {'share' in navigator && (
-          <Key onPress={() => navigator.share({ title: name, text }).catch(() => {})}>Send to the computer</Key>
-        )}
-      </div>
-    </div>
+    <>
+      <p className="cell-text code">{text}</p>
+      <Row kind="action" title={done ? 'Copied' : 'Copy'} icon={done ? 'check' : 'copy'} onPress={copy} />
+      {'share' in navigator && <Row kind="action" title="Send to the Computer" icon="share" onPress={() => void navigator.share({ title: name, text }).catch(() => {})} />}
+    </>
   )
 }
 
-// Structure ---------------------------------------------------------------------
+// Lists -------------------------------------------------------------------------
+
+/** Rows that belong together. */
+export function Group({ title, footer, children }: { title?: string; footer?: ReactNode; children: ReactNode }) {
+  return (
+    <section className="group">
+      {title && <h2>{title}</h2>}
+      <div className="cells">{children}</div>
+      {footer && <footer>{footer}</footer>}
+    </section>
+  )
+}
+
+/** Whether something is as it should be. */
+export const Mark = ({ good }: { good: boolean }) => (
+  <span className={good ? 'good' : 'bad'} role="img" aria-label={good ? 'Yes' : 'No'}>
+    <Icon name={good ? 'check' : 'close'} size={22} />
+  </span>
+)
 
 interface RowProps {
-  icon?: IconName
   title: ReactNode
   note?: ReactNode
+  value?: ReactNode
+  /** An icon at the end. With a colour it becomes a coloured tile in front instead. */
+  icon?: IconName
+  colour?: string
+  kind?: 'action' | 'danger'
   /** Makes the whole row lead somewhere. */
   to?: string
   onPress?: () => void
   children?: ReactNode
 }
 
-export function Row({ icon, title, note, to, onPress, children }: RowProps) {
+export function Row({ title, note, value, icon, colour, kind, to, onPress, children }: RowProps) {
   const content = (
     <>
-      {icon && <Icon name={icon} />}
+      {icon && colour && (
+        <span className="tile" style={{ '--tile': colour } as CSSProperties}>
+          <Icon name={icon} size={19} />
+        </span>
+      )}
       <span className="row-text">
-        <b>{title}</b>
+        <span>{title}</span>
         {note && <small>{note}</small>}
       </span>
+      {value && <span className="value">{value}</span>}
       {children}
-      {(to || onPress) && <Icon name="forward" size={18} />}
+      {icon && !colour && <Icon name={icon} size={20} />}
+      {!kind && (to || onPress) && <Icon name="forward" size={17} />}
     </>
   )
-  if (to) return <a className="row" href={to}>{content}</a>
-  if (onPress) return <button className="row" onClick={onPress}>{content}</button>
-  return <div className="row">{content}</div>
+  const look = `row ${kind ?? ''}`
+  if (to) return <a className={look} href={to}>{content}</a>
+  if (onPress) return <button className={look} onClick={onPress}>{content}</button>
+  return <div className={look}>{content}</div>
 }
+
+// Pages and what lies on top of them ----------------------------------------------
 
 export function Page({ title, back = '#/', children }: { title: string; back?: string; children: ReactNode }) {
   return (
     <main className="page">
-      <header>
-        <a className="round" href={back} aria-label="Back">
-          <Icon name="back" />
+      <nav className="bar">
+        <a className="round" href={back} aria-label="Back" onClick={goBack}>
+          <Icon name="back" size={22} />
         </a>
-        <h1>{title}</h1>
-      </header>
+        <span aria-hidden="true">{title}</span>
+      </nav>
+      <h1>{title}</h1>
       {children}
     </main>
   )
 }
 
-/** A panel that slides up from the bottom. The back button closes it. */
-export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+interface ModalProps {
+  className: string
+  label: string
+  /** Told at once when it closes, with the value of the button that did it. */
+  onAnswer?: (value: string) => void
+  /** Told when it has moved out of sight. */
+  onGone: () => void
+  children: ReactNode
+}
+
+function Modal({ className, label, onAnswer, onGone, children }: ModalProps) {
   const dialog = useRef<HTMLDialogElement>(null)
   useEffect(() => dialog.current?.showModal(), [])
+  const closed = () => {
+    onAnswer?.(dialog.current!.returnValue)
+    setTimeout(onGone, 200)
+  }
   return (
-    <dialog
-      ref={dialog}
-      className="sheet"
-      aria-label={title}
-      onClose={onClose}
-      onClick={(event) => event.target === dialog.current && dialog.current.close()}
-    >
-      <div>
-        <header>
-          <h2>{title}</h2>
-          <button className="round" aria-label="Close" onClick={() => dialog.current?.close()}>
-            <Icon name="close" />
-          </button>
-        </header>
-        {children}
-      </div>
+    <dialog ref={dialog} className={className} aria-label={label} onClose={closed} onClick={(event) => event.target === dialog.current && dialog.current.close()}>
+      {children}
     </dialog>
+  )
+}
+
+/** A panel that slides up from the bottom. The back button closes it. */
+export function Sheet({ title, onGone, children }: { title: string; onGone: () => void; children: (close: () => void) => ReactNode }) {
+  const inside = useRef<HTMLDivElement>(null)
+  const close = () => inside.current?.closest('dialog')?.close()
+  return (
+    <Modal className="sheet" label={title} onGone={onGone}>
+      <div ref={inside}>
+        <header>
+          <button className="round" aria-label="Close" onClick={close}>
+            <Icon name="close" size={20} />
+          </button>
+          <h2>{title}</h2>
+        </header>
+        {children(close)}
+      </div>
+    </Modal>
   )
 }

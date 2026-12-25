@@ -11,7 +11,7 @@ Rawmote is a remote control for your own computer and the plug it hangs on. It r
 - **Turns the computer on.** Rawmote switches the plug on, waits until it has power, and sends the wake signal from inside your home.
 - **Unlocks it with your phone.** Once the computer is up, the phone asks for your fingerprint and Windows signs you in. If you turn the computer on by hand, nothing changes: your PIN, password or fingerprint reader works as always.
 - **Turns it off.** Sleep, shut down, restart or lock. The plug goes off as well once the computer is really down, if you want that.
-- **Watches a job for you.** Describe what has to be finished, in your own words. Rawmote takes a screenshot every 15 minutes (or 5, 30 or 60), and a vision model behind OmniBridge decides whether the job is done. Then the computer goes to sleep or shuts down, and the plug follows. You get a notification and two minutes to say "Keep it on".
+- **Watches a job for you.** Describe what has to be finished, in your own words. Rawmote takes a screenshot every 15 minutes (or 5, 30 or 60), and a vision model behind OmniBridge decides whether the job is done. Then the computer goes to sleep or shuts down, and the plug follows. You get a notification and two minutes to say "Keep It On".
 - **Switches any plug that works in the Smart Life app**, directly over your home network and not through the cloud.
 
 ## How it works
@@ -66,17 +66,17 @@ This prints a link that works once. Open it on the phone, register your fingerpr
 
 ### 3. The computer
 
-In Rawmote, open the settings and tap **Add a computer**. You get one command to paste into PowerShell. It installs a small Windows service, allows the network card to wake the computer, and offers to set up the fingerprint unlock.
+In Rawmote, open the settings and tap **Add Computer**. You get one command to paste into PowerShell. It installs a small Windows service, allows the network card to wake the computer, and offers to set up the fingerprint unlock.
 
 One thing has to be done by hand: enable **Wake on LAN** in the BIOS of the computer. It is often under Power or Advanced.
 
 ### 4. The plug
 
-Add the plug in the **Smart Life** app first. Then tap **Add a plug** in Rawmote's settings, enter the user code from Smart Life and scan the QR code that appears. Rawmote fetches the key of the plug once and talks to the plug directly from then on.
+Add the plug in the **Smart Life** app first. Then tap **Add Plug** in Rawmote's settings, enter the user code from Smart Life and scan the QR code that appears. Rawmote fetches the key of the plug once and talks to the plug directly from then on.
 
 ### 5. Watching jobs
 
-Create a key for Rawmote in OmniBridge and enter it under **OmniBridge** in the settings. Rawmote tests whether pictures really reach the model. If they do not, it reads the text on the screen itself and sends that. This is enough for most downloads and installers, but it misses everything that is not text, and small numbers inside progress bars.
+Create a key for Rawmote in OmniBridge and enter it under **Screen Reading** in the settings. Rawmote tests whether pictures really reach the model. If they do not, it reads the text on the screen itself and sends that. This is enough for most downloads and installers, but it misses everything that is not text, and small numbers inside progress bars.
 
 ## Security
 

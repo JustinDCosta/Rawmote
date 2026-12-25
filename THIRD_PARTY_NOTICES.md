@@ -22,7 +22,7 @@ Rawmote itself is under the MIT licence. It uses the work of others, under their
 | Project | Licence | Used for |
 | --- | --- | --- |
 | [React](https://react.dev) | MIT | The app |
-| [B612](https://github.com/polarsys/b612), packaged by [Fontsource](https://fontsource.org) | SIL Open Font License 1.1 | The typeface of the app |
+| [Inter](https://github.com/rsms/inter), packaged by [Fontsource](https://fontsource.org) | SIL Open Font License 1.1 | The typeface of the app on everything but Apple's devices |
 | [FastAPI](https://fastapi.tiangolo.com) | MIT | The server |
 | [Uvicorn](https://www.uvicorn.org) | BSD 3-Clause | The server |
 | [HTTPX](https://www.python-httpx.org) | BSD 3-Clause | Asking the model |
