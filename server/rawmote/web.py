@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import io
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Literal
 from urllib.parse import urlsplit
 
 import segno
@@ -13,6 +13,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 
 from .auth import AuthError
+from .computers import NotConnected, Refused
 from .plugs import PlugError
 from .smartlife import SmartLifeError
 
@@ -35,6 +36,17 @@ class SignIn(BaseModel):
     credential: dict[str, Any]
 
 
+class Down(BaseModel):
+    action: Literal["sleep", "shutdown", "restart"]
+    cutPlug: bool = False
+    force: bool = False
+
+
+class ComputerChanges(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=60)
+    plugId: str | None = None
+
+
 class NewPlug(BaseModel):
     name: str = Field(min_length=1, max_length=60)
     deviceId: str = Field(min_length=10, max_length=60)
@@ -49,9 +61,15 @@ class UserCode(BaseModel):
     userCode: str = Field(min_length=3, max_length=40)
 
 
+class Subscription(BaseModel):
+    endpoint: str = Field(max_length=1000)
+    keys: dict[str, str]
+
+
 def build(rawmote: Rawmote) -> FastAPI:
     app = FastAPI(title="Rawmote", docs_url=None, redoc_url=None, openapi_url=None)
-    auth, plugs, store, live = rawmote.auth, rawmote.plugs, rawmote.store, rawmote.live
+    auth, computers, plugs, power = rawmote.auth, rawmote.computers, rawmote.plugs, rawmote.power
+    push, store, live = rawmote.push, rawmote.store, rawmote.live
 
     def bearer(authorization: str = Header("")) -> str:
         return authorization.removeprefix("Bearer ")
@@ -71,8 +89,12 @@ def build(rawmote: Rawmote) -> FastAPI:
 
         return handler
 
-    for kind, status in {AuthError: 403, PlugError: 502, SmartLifeError: 502}.items():
+    for kind, status in {AuthError: 403, Refused: 409, PlugError: 502, SmartLifeError: 502}.items():
         app.add_exception_handler(kind, explain(status))
+
+    @app.exception_handler(NotConnected)
+    async def not_connected(*_: Any) -> JSONResponse:
+        return JSONResponse({"detail": "The computer is not connected."}, 409)
 
     @app.exception_handler(KeyError)
     async def not_found(*_: Any) -> JSONResponse:
@@ -169,11 +191,55 @@ def build(rawmote: Rawmote) -> FastAPI:
     async def activity() -> list[dict[str, Any]]:
         return store.all("SELECT id, at, kind, text FROM events ORDER BY id DESC LIMIT 200")
 
+    # Computers --------------------------------------------------------------------
+
+    @app.post("/api/computers/code", dependencies=signed_in)
+    async def computer_code() -> dict[str, Any]:
+        return {"command": rawmote.install_command(minutes=60), "minutes": 60}
+
+    @app.patch("/api/computers/{computer_id}", dependencies=signed_in)
+    async def change_computer(computer_id: str, body: ComputerChanges) -> None:
+        computers.get(computer_id)
+        changes = body.model_dump(exclude_unset=True)
+        if changes.get("name"):
+            store.update("computers", computer_id, name=changes["name"])
+        if "plugId" in changes:
+            if changes["plugId"]:
+                plugs.get(changes["plugId"])
+            store.update("computers", computer_id, plug_id=changes["plugId"])
+        live.changed()
+
+    @app.delete("/api/computers/{computer_id}", dependencies=signed_in)
+    async def remove_computer(computer_id: str) -> None:
+        computers.remove(computer_id)
+
+    @app.post("/api/computers/{computer_id}/up", dependencies=signed_in)
+    async def turn_on(computer_id: str) -> None:
+        computers.get(computer_id)
+        power.start(computer_id, power.up(computer_id))
+
+    @app.post("/api/computers/{computer_id}/down", dependencies=signed_in)
+    async def turn_off(computer_id: str, body: Down) -> None:
+        computers.link(computer_id)
+        power.start(computer_id, power.down(computer_id, body.action, cut_plug=body.cutPlug, force=body.force))
+
+    @app.post("/api/computers/{computer_id}/dismiss", dependencies=signed_in)
+    async def dismiss(computer_id: str) -> None:
+        power.dismiss(computer_id)
+
+    @app.post("/api/computers/{computer_id}/lock", dependencies=signed_in)
+    async def lock(computer_id: str) -> None:
+        await computers.link(computer_id).ask("lock")
+        store.log("lock", f"{computers.get(computer_id)['name']} locked", computer_id)
+
     # Plugs ------------------------------------------------------------------------------
 
     @app.post("/api/plugs", dependencies=signed_in)
     async def add_plug(body: NewPlug) -> dict[str, str]:
         plug_id = await plugs.add(body.name, body.deviceId, body.key)
+        lone = [c for c in computers.all() if not c["plug_id"]]
+        if len(plugs.all()) == 1 and len(lone) == 1:
+            store.update("computers", lone[0]["id"], plug_id=plug_id)
         store.log("plug", f"{body.name} added")
         live.changed()
         return {"id": plug_id}
@@ -195,6 +261,21 @@ def build(rawmote: Rawmote) -> FastAPI:
     @app.get("/api/smart-life/devices", dependencies=signed_in)
     async def smart_life_devices() -> dict[str, Any]:
         return {"devices": await rawmote.smart_life.devices()}
+
+    # Settings ------------------------------------------------------------------------------
+
+    @app.get("/api/notifications", dependencies=signed_in)
+    async def notification_key() -> dict[str, str]:
+        return {"key": push.public_key}
+
+    @app.post("/api/notifications")
+    async def subscribe(body: Subscription, session: dict = Depends(phone)) -> None:
+        push.subscribe(session["passkey_id"], body.model_dump())
+        await push.send("Notifications are on", "This is what they look like.", tag="hello")
+
+    @app.post("/api/notifications/off", dependencies=signed_in)
+    async def unsubscribe(body: dict[str, str]) -> None:
+        push.unsubscribe(body.get("endpoint", ""))
 
     # The app itself ---------------------------------------------------------------------------
 

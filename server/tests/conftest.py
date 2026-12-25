@@ -8,7 +8,9 @@ import pytest
 from softkey import SoftKey
 
 from rawmote.app import Rawmote
+from rawmote.computers import Link
 from rawmote.plugs import PlugError
+from rawmote.power import Power
 from rawmote.settings import Settings
 
 ORIGIN = "https://home.example.ts.net:8420"
@@ -37,16 +39,70 @@ class FakePlug:
         return (self.address, "3.3") if self.reachable else None
 
 
+class FakeComputer:
+    """A laptop that answers what the agent would answer."""
+
+    def __init__(self, rawmote: Rawmote, computer_id: str):
+        self.rawmote = rawmote
+        self.id = computer_id
+        self.asked: list[dict[str, Any]] = []
+        self.answers: dict[str, dict[str, Any]] = {}
+        self.goes_down = True
+        self.link: Link | None = None
+
+    async def connect(self, session: str = "unlocked", battery: dict[str, Any] | None = None) -> None:
+        self.link = Link(self.id, self._receive)
+        self.rawmote.computers.heard(
+            self.link, {"type": "hello", "version": "1.0.0", "os": "Windows 11", "session": session, "battery": battery}
+        )
+        await self.rawmote.computers.attach(self.link)
+
+    def disconnect(self, reason: str | None = None) -> None:
+        if reason:
+            self.rawmote.computers.heard(self.link, {"type": "down", "reason": reason})
+        self.rawmote.computers.detach(self.link)
+
+    async def _receive(self, message: dict[str, Any]) -> None:
+        self.asked.append(message)
+        answer = {"type": "answer", "id": message["id"], "ok": True, **self.answers.get(message["do"], {})}
+        asyncio.get_running_loop().call_soon(self.rawmote.computers.heard, self.link, answer)
+        if message["do"] in ("sleep", "shutdown") and self.goes_down:
+            asyncio.get_running_loop().call_later(0.05, self.disconnect, message["do"])
+
+    def was_asked(self, do: str) -> bool:
+        return any(message["do"] == do for message in self.asked)
+
+
 @pytest.fixture
 def settings(tmp_path: Path) -> Settings:
     laptop, web = tmp_path / "laptop", tmp_path / "web"
     for folder in (laptop, web / "assets"):
         folder.mkdir(parents=True)
+    (laptop / "RawmoteAgent.exe").write_bytes(b"agent")
+    (laptop / "uninstall.ps1").write_text("# uninstall")
+    (laptop / "install.ps1").write_text("server=@SERVER@ pin=@PIN@ print=@FINGERPRINT@ code=@CODE@ exe=@HASH:RawmoteAgent.exe@")
     (web / "index.html").write_text("<!doctype html><title>Rawmote</title>")
     (web / "assets" / "app.js").write_text("1")
     return Settings(
         origin=ORIGIN, data_dir=tmp_path / "data", web_dir=web, laptop_dir=laptop, link_address="192.168.1.10", broadcast="192.168.1.255"
     )
+
+
+@pytest.fixture(autouse=True)
+def quick(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Real waits are minutes long. Tests keep their order, not their length."""
+    for owner, values in {
+        Power: {
+            "PLUG_SETTLES": 0.01,
+            "SIGNAL_EVERY": 0.05,
+            "GIVE_UP_WAKING": 0.6,
+            "GIVE_UP_LEAVING": 0.6,
+            "BEFORE_CUTTING": 0.1,
+            "BEFORE_CUTTING_BARE": 0.4,
+        },
+    }.items():
+        for name, value in values.items():
+            monkeypatch.setattr(owner, name, value)
 
 
 @pytest.fixture
@@ -56,7 +112,30 @@ def plug() -> FakePlug:
 
 @pytest.fixture
 def rawmote(settings: Settings, plug: FakePlug) -> Rawmote:
-    return Rawmote(settings, plug_driver=plug)
+    app = Rawmote(settings, plug_driver=plug)
+    app.sent = []
+    app.power.send_signal = lambda macs, broadcast: app.sent.append((tuple(macs), broadcast))
+
+    async def note(title: str, body: str, **extra: Any) -> None:
+        app.notes.append({"title": title, "body": body, **extra})
+
+    app.notes = []
+    app.push.send = note
+    return app
+
+
+@pytest.fixture
+def computer(rawmote: Rawmote) -> FakeComputer:
+    computer_id, _ = rawmote.computers.add("Workbench", ["02-4A-6F-10-9C-3E"])
+    return FakeComputer(rawmote, computer_id)
+
+
+@pytest.fixture
+async def plugged(rawmote: Rawmote, computer: FakeComputer) -> str:
+    """The computer's charger hangs on the plug."""
+    plug_id = await rawmote.plugs.add("Desk plug", "bf0123456789abcdef", "0123456789abcdef", "192.168.1.50", "3.3")
+    rawmote.store.update("computers", computer.id, plug_id=plug_id)
+    return plug_id
 
 
 @pytest.fixture

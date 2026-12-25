@@ -1,18 +1,22 @@
-"""Puts the parts together and runs the web server."""
+"""Puts the parts together and runs the two web servers."""
 
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import logging
 from collections.abc import Coroutine
 from typing import Any
 
 import uvicorn
 
-from . import __version__, web
+from . import __version__, link, web
 from .auth import Auth
+from .computers import Computers
 from .live import Live
 from .plugs import Driver, Plugs
+from .power import Power
+from .push import Push
 from .settings import Settings
 from .smartlife import SmartLife
 from .store import Store
@@ -24,11 +28,18 @@ class Rawmote:
     def __init__(self, settings: Settings, *, plug_driver: Driver | None = None):
         self.settings = settings
         self.store = Store(settings.data_dir / "rawmote.db")
+        self.certificate = link.certificate(settings.data_dir, settings.link_address)
         self.live = Live()
         self.auth = Auth(self.store, settings)
+        self.push = Push(self.store, settings.push_contact)
+        self.computers = Computers(self.store, self.live.changed)
         self.plugs = Plugs(self.store, self.live.changed, plug_driver)
+        self.power = Power(self.computers, self.plugs, settings.broadcast, self.live.changed)
         self.smart_life = SmartLife()
         self.live.snapshot = self.snapshot
+        self.power.on_ready = self._tell_it_is_up
+        self.computers.on_connect.append(self.power.came_up)
+        self.computers.on_disconnect.append(self.power.went_down)
         self._background: set[asyncio.Task[Any]] = set()
 
     def background(self, work: Coroutine[Any, Any, Any]) -> asyncio.Task[Any]:
@@ -40,26 +51,53 @@ class Rawmote:
     def snapshot(self) -> dict[str, Any]:
         return {
             "version": __version__,
+            "computers": [{**self.computers.view(row), "job": self.power.jobs.get(row["id"])} for row in self.computers.all()],
             "plugs": [self.plugs.view(row) for row in self.plugs.all()],
         }
+
+    def install_command(self, minutes: float) -> str:
+        """The line to paste into PowerShell on a computer that should be added."""
+        code = self.auth.new_code("computer", minutes)
+        script = '"$env:TEMP\\rawmote.ps1"'
+        return (
+            f'curl.exe -fsSk --pinnedpubkey "sha256//{self.certificate.key_pin}" {self.settings.link_url}/install/{code} -o {script}; '
+            f"if ($?) {{ powershell -ExecutionPolicy Bypass -File {script} }}"
+        )
 
     def join_link(self, minutes: float) -> str:
         """A one-time link that lets a new phone register its fingerprint."""
         return f"{self.settings.origin}/#/join/{self.auth.new_code('phone', minutes)}"
 
+    async def _tell_it_is_up(self, computer: dict[str, Any]) -> None:
+        if self.live.someone_is_looking:
+            return
+        await self.push.send(f"{computer['name']} is on", "It is ready.", tag=f"up-{computer['id']}")
+
     async def serve(self) -> None:
         if not self.auth.passkeys():
             log.info("No phone is registered yet. Open this link on yours: %s", self.join_link(minutes=60))
         self.background(self.plugs.poll(lambda: self.live.someone_is_looking))
-        config = uvicorn.Config(
-            web.build(self),
-            *self.settings.web_bind,
-            log_config=None,
-            access_log=False,
-            ws_ping_interval=10,
-            ws_ping_timeout=10,
-            proxy_headers=True,
-            forwarded_allow_ips="127.0.0.1",
+        shared: dict[str, Any] = {"log_config": None, "access_log": False, "ws_ping_interval": 10, "ws_ping_timeout": 10}
+        phone_side = uvicorn.Server(
+            uvicorn.Config(web.build(self), *self.settings.web_bind, proxy_headers=True, forwarded_allow_ips="127.0.0.1", **shared)
         )
-        log.info("App on http://%s:%s", *self.settings.web_bind)
-        await uvicorn.Server(config).serve()
+        computer_side = uvicorn.Server(
+            uvicorn.Config(
+                link.build(self),
+                *self.settings.link_bind,
+                ssl_certfile=self.certificate.cert_file,
+                ssl_keyfile=self.certificate.key_file,
+                ws_max_size=32 * 1024 * 1024,
+                **shared,
+            )
+        )
+        log.info("App on http://%s:%s, computers connect to %s", *self.settings.web_bind, self.settings.link_url)
+        servers = [asyncio.create_task(phone_side.serve()), asyncio.create_task(computer_side.serve())]
+        # Either one ending (Ctrl+C, a taken port) ends both.
+        await asyncio.wait(servers, return_when=asyncio.FIRST_COMPLETED)
+        phone_side.should_exit = computer_side.should_exit = True
+        await asyncio.gather(*servers)
+        for task in tuple(self._background):
+            task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await task

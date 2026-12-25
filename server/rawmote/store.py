@@ -30,9 +30,19 @@ CREATE TABLE IF NOT EXISTS plugs (
     id TEXT PRIMARY KEY, name TEXT NOT NULL, device_id TEXT NOT NULL UNIQUE,
     local_key TEXT NOT NULL, address TEXT, version TEXT, created_at REAL NOT NULL
 );
+CREATE TABLE IF NOT EXISTS computers (
+    id TEXT PRIMARY KEY, name TEXT NOT NULL, token_hash TEXT NOT NULL UNIQUE,
+    macs TEXT NOT NULL DEFAULT '[]', info TEXT NOT NULL DEFAULT '{}',
+    plug_id TEXT REFERENCES plugs(id) ON DELETE SET NULL,
+    down_reason TEXT, changed_at REAL NOT NULL, created_at REAL NOT NULL
+);
 CREATE TABLE IF NOT EXISTS events (
     id INTEGER PRIMARY KEY AUTOINCREMENT, at REAL NOT NULL,
     kind TEXT NOT NULL, computer_id TEXT, text TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS subscriptions (
+    endpoint TEXT PRIMARY KEY, data TEXT NOT NULL,
+    passkey_id TEXT NOT NULL REFERENCES passkeys(id) ON DELETE CASCADE
 );
 """
 
@@ -44,7 +54,7 @@ class Store:
         if path != ":memory:":
             path = Path(path)
             path.parent.mkdir(parents=True, exist_ok=True)
-            # The file holds keys: owner only.
+            # The file holds the plug's key and the bridge's key: owner only.
             os.close(os.open(path, os.O_CREAT | os.O_RDWR, 0o600))
         self._db = sqlite3.connect(path, check_same_thread=False, isolation_level=None)
         self._db.row_factory = sqlite3.Row

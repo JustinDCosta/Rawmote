@@ -4,7 +4,7 @@ import asyncio
 
 import httpx
 import pytest
-from conftest import ORIGIN
+from conftest import ORIGIN, eventually
 from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
@@ -44,7 +44,7 @@ async def test_nothing_works_without_signing_in(client, rawmote):
                 continue
             assert (await client.request(method, path)).status_code == 401, f"{method} {route.path}"
             tried += 1
-    assert tried > 3
+    assert tried > 5
 
 
 async def test_every_changing_route_checks_the_session(rawmote):
@@ -56,9 +56,10 @@ async def test_every_changing_route_checks_the_session(rawmote):
             assert "phone" in {d.call.__name__ for d in route.dependant.dependencies}, route.path
 
 
-async def test_joining_and_the_first_look(phone):
+async def test_joining_and_the_first_look(phone, computer):
     assert (await phone.get("/api/hello")).json() == {"signedIn": True, "hasPhones": True}
-    assert (await phone.get("/api/state")).status_code == 200
+    state = (await phone.get("/api/state")).json()
+    assert [(c["name"], c["state"]) for c in state["computers"]] == [("Workbench", "lost")]
     assert (await phone.get("/api/phones")).json()[0]["isThis"]
 
 
@@ -68,16 +69,30 @@ async def test_a_wrong_code_is_explained(client):
     assert answer.json()["detail"] == "This code is not valid any more. Make a new one."
 
 
-async def test_a_plug_is_added_and_switched(phone, plug):
+async def test_turning_on_and_off(phone, rawmote, computer):
+    assert (await phone.post(f"/api/computers/{computer.id}/up")).status_code == 200
+    await eventually(lambda: rawmote.sent)
+    await computer.connect()
+    await eventually(lambda: not rawmote.power.jobs)
+    assert (await phone.post(f"/api/computers/{computer.id}/down", json={"action": "sleep"})).status_code == 200
+    await eventually(lambda: rawmote.snapshot()["computers"][0]["state"] == "asleep")
+    answer = await phone.post(f"/api/computers/{computer.id}/down", json={"action": "sleep"})
+    assert (answer.status_code, answer.json()["detail"]) == (409, "The computer is not connected.")
+    assert (await phone.post(f"/api/computers/{computer.id}/down", json={"action": "explode"})).status_code == 422
+    assert (await phone.post("/api/computers/nope/up")).status_code == 404
+
+
+async def test_a_plug_joins_the_only_computer(phone, rawmote, computer, plug):
     answer = await phone.post("/api/plugs", json={"name": "Desk plug", "deviceId": "bf0123456789abcdef", "key": "0123456789abcdef"})
     plug_id = answer.json()["id"]
+    assert rawmote.computers.get(computer.id)["plug_id"] == plug_id
     assert (await phone.post(f"/api/plugs/{plug_id}", json={"on": True})).status_code == 200
     assert plug.on
     plug.reachable = False
     answer = await phone.post(f"/api/plugs/{plug_id}", json={"on": False})
     assert (answer.status_code, answer.json()["detail"]) == (502, "The plug is not answering.")
     await phone.delete(f"/api/plugs/{plug_id}")
-    assert (await phone.get("/api/state")).json()["plugs"] == []
+    assert rawmote.computers.get(computer.id)["plug_id"] is None
 
 
 async def test_pages_and_headers(client):
@@ -91,8 +106,8 @@ async def test_pages_and_headers(client):
 
 
 def test_live_updates(rawmote, key):
-    async def change():
-        rawmote.live.changed()
+    async def add():
+        rawmote.computers.add("Workbench", ["02:4a:6f:10:9c:3e"])
 
     code = rawmote.auth.new_code("phone", 5)
     begun = rawmote.auth.start_registration(code, "My phone")
@@ -100,9 +115,9 @@ def test_live_updates(rawmote, key):
     with TestClient(web.build(rawmote)) as client:
         with client.websocket_connect("/api/live") as feed:
             feed.send_text(token)
-            assert feed.receive_json() == rawmote.snapshot()
-            client.portal.call(change)
-            assert feed.receive_json() == rawmote.snapshot()
+            assert feed.receive_json()["computers"] == []
+            client.portal.call(add)
+            assert feed.receive_json()["computers"][0]["name"] == "Workbench"
         with client.websocket_connect("/api/live") as feed:
             feed.send_text("not a token")
             with pytest.raises(WebSocketDisconnect) as closed:
