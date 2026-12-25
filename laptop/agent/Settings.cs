@@ -2,7 +2,9 @@ using System;
 using System.IO;
 using System.Runtime.Serialization;
 using System.Security.AccessControl;
+using System.Security.Cryptography;
 using System.Security.Principal;
+using System.Text;
 
 namespace Rawmote;
 
@@ -41,4 +43,35 @@ sealed class Settings
         if (folder.Exists) folder.SetAccessControl(rules);
         else folder.Create(rules);
     }
+}
+
+/// <summary>What is needed to unlock this computer. It exists only if the owner set that up, and never leaves this computer.</summary>
+[DataContract]
+sealed class UnlockSettings
+{
+    static readonly string File_ = Path.Combine(Settings.Folder, "unlock.json");
+    static readonly byte[] Purpose = Encoding.UTF8.GetBytes("Rawmote unlock");
+
+    [DataMember(Name = "sid")] public string Sid = "";
+    [DataMember(Name = "password")] string sealedPassword = "";
+    /// <summary>The phones that may unlock this computer, copied when it was set up. The server cannot add one.</summary>
+    [DataMember(Name = "phones")] public PhoneBook Phones = new();
+
+    public string Password
+    {
+        get => Encoding.UTF8.GetString(ProtectedData.Unprotect(Convert.FromBase64String(sealedPassword), Purpose, DataProtectionScope.LocalMachine));
+        set => sealedPassword = Convert.ToBase64String(ProtectedData.Protect(Encoding.UTF8.GetBytes(value), Purpose, DataProtectionScope.LocalMachine));
+    }
+
+    public static bool Exists => File.Exists(File_);
+
+    public static UnlockSettings? Load() => Exists ? Json.Read<UnlockSettings>(File.ReadAllBytes(File_)) : null;
+
+    public void Save()
+    {
+        Settings.ProtectFolder();
+        File.WriteAllBytes(File_, Json.Write(this));
+    }
+
+    public static void Forget() => File.Delete(File_);
 }

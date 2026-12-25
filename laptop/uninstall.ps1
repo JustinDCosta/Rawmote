@@ -1,4 +1,4 @@
-# Removes Rawmote from this computer.
+# Removes Rawmote from this computer, including the stored password.
 param([switch]$OwnWindow)
 
 $folder = Join-Path $env:ProgramFiles 'Rawmote'
@@ -12,6 +12,7 @@ if (-not $me.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
 }
 
 Stop-Service Rawmote -ErrorAction SilentlyContinue
+& "$folder\RawmoteAgent.exe" unlock off
 sc.exe delete Rawmote | Out-Null
 Remove-Item 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Rawmote' -Recurse -Force -ErrorAction SilentlyContinue
 Remove-Item $data -Recurse -Force -ErrorAction SilentlyContinue

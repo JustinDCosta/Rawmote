@@ -14,11 +14,12 @@ namespace Rawmote;
 sealed class Agent : IDisposable
 {
     // After waking from the network Windows goes back to sleep within two minutes unless somebody
-    // touches the computer. That is too short to get going from a phone.
+    // touches the computer. That is too short to unlock it from a phone.
     static readonly TimeSpan AwakeAfterWaking = TimeSpan.FromMinutes(10);
 
     readonly CancellationTokenSource stop = new();
     readonly Connection connection;
+    readonly Unlocker unlocker = new();
     readonly Timer everyHalfMinute;
     Task running = Task.CompletedTask;
     DateTime awakeUntil;
@@ -76,11 +77,12 @@ sealed class Agent : IDisposable
         Session = Sessions.State(),
         Battery = Machine.Battery(),
         Power = Machine.Power(),
+        Unlock = UnlockSettings.Exists,
     };
 
     async Task<Answer> Handle(Request request)
     {
-        if (request.Do != "look") Log.Write("Asked to " + request.Do.Replace('_', ' '));
+        if (request.Do is not "look" and not "unlock_begin") Log.Write("Asked to " + request.Do.Replace('_', ' '));
         switch (request.Do)
         {
             case "sleep":
@@ -105,6 +107,10 @@ sealed class Agent : IDisposable
             case "countdown_over":
                 countingDown?.Cancel();
                 return new Answer();
+            case "unlock_begin":
+                return unlocker.Begin();
+            case "unlock":
+                return await unlocker.Finish(request);
             default:
                 throw new Refused("This computer's version of Rawmote is too old for that. Install it again.");
         }
