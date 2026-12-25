@@ -1,0 +1,27 @@
+services:
+  rawmote:
+    build: .
+    image: rawmote
+    container_name: rawmote
+    restart: unless-stopped
+    # Wake signals and smart plugs only work from inside the home network, so the container uses the host's.
+    network_mode: host
+    environment:
+      RAWMOTE_ORIGIN: ${RAWMOTE_ORIGIN:?Copy .env.example to .env and fill it in}
+      RAWMOTE_LINK_ADDRESS: ${RAWMOTE_LINK_ADDRESS:-}
+      RAWMOTE_BROADCAST: ${RAWMOTE_BROADCAST:-}
+      RAWMOTE_BRIDGE_URL: ${RAWMOTE_BRIDGE_URL:-http://127.0.0.1:18473}
+      RAWMOTE_PUSH_CONTACT: ${RAWMOTE_PUSH_CONTACT:-mailto:admin@example.com}
+    volumes:
+      - data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+
+volumes:
+  data:
