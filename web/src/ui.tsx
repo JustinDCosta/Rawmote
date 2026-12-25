@@ -218,7 +218,7 @@ export function Row({ title, note, value, icon, colour, kind, to, onPress, child
     </>
   )
   const look = `row ${kind ?? ''}`
-  if (to) return <a className={look} href={to}>{content}</a>
+  if (to) return <a className={look} href={to} target={to.startsWith('#') ? undefined : '_blank'}>{content}</a>
   if (onPress) return <button className={look} onClick={onPress}>{content}</button>
   return <div className={look}>{content}</div>
 }

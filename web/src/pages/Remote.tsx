@@ -3,7 +3,7 @@ import { call, post } from '../api'
 import { Icon, type IconName } from '../icons'
 import { unlock } from '../passkey'
 import { countdown, moment, useNow } from '../time'
-import type { Battery, Bridge, Computer, DownAction, Plug, Snapshot } from '../types'
+import type { Battery, Computer, DownAction, Plug, Snapshot } from '../types'
 import { Button, Group, Row, Switch, useAction, useConfirm, useNotify } from '../ui'
 import { FirstSteps } from './FirstSteps'
 import { Laptop } from './Laptop'
@@ -83,7 +83,7 @@ export function Remote({ state, errand }: { state: Snapshot; errand: string }) {
       <Laptop computer={computer} />
       <div className="controls">
         {computer ? (
-          <Controls key={computer.id} computer={computer} plug={linked} bridge={state.bridge} turnOn={() => turnOn(computer.id)} />
+          <Controls key={computer.id} computer={computer} plug={linked} hasModel={state.services.length > 0} turnOn={() => turnOn(computer.id)} />
         ) : (
           <FirstSteps state={state} />
         )}
@@ -139,11 +139,11 @@ function BatteryLevel({ battery: { percent }, charging }: { battery: Battery; ch
 interface ControlsProps {
   computer: Computer
   plug?: Plug
-  bridge: Bridge
+  hasModel: boolean
   turnOn: () => Promise<void>
 }
 
-function Controls({ computer, plug, bridge, turnOn }: ControlsProps) {
+function Controls({ computer, plug, hasModel, turnOn }: ControlsProps) {
   const [planning, setPlanning] = useState(false)
   const { watch, state, job } = computer
   return (
@@ -160,7 +160,7 @@ function Controls({ computer, plug, bridge, turnOn }: ControlsProps) {
           )}
         </Group>
       )}
-      {planning && <NewWatch computer={computer} plug={plug} bridge={bridge} onGone={() => setPlanning(false)} />}
+      {planning && <NewWatch computer={computer} plug={plug} hasModel={hasModel} onGone={() => setPlanning(false)} />}
     </>
   )
 }

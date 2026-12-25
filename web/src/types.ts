@@ -3,7 +3,8 @@ export interface Snapshot {
   version: string
   computers: Computer[]
   plugs: Plug[]
-  bridge: Bridge
+  /** Model services, in the order they get asked. */
+  services: Service[]
 }
 
 export interface Computer {
@@ -74,12 +75,27 @@ export interface Plug {
   watts: number | null
 }
 
-export interface Bridge {
-  url: string
+export interface Service {
+  id: string
+  kind: string
+  name: string
   model: string
+  seesPictures: boolean | null
+}
+
+export interface ServiceDetails extends Service {
+  url: string
   models: string[]
   hasKey: boolean
-  seesPictures: boolean | null
+}
+
+/** A kind of service that can be added. */
+export interface Offer {
+  kind: string
+  name: string
+  note: string
+  keyPage: string
+  url: string
 }
 
 export interface Phone {

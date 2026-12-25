@@ -23,6 +23,22 @@ def shrink(jpeg: bytes, width: int = SHOWN_WIDTH) -> bytes:
         return out.getvalue()
 
 
+def fit(shots: list[bytes], most: int) -> list[bytes]:
+    """Screenshots as a model gets them. If it takes fewer pictures than there are screens, the last ones share one."""
+    small = [shrink(shot) for shot in shots]
+    if len(small) <= most:
+        return small
+    images = [Image.open(io.BytesIO(shot)).convert("RGB") for shot in small[most - 1 :]]
+    sheet = Image.new("RGB", (sum(image.width for image in images), max(image.height for image in images)))
+    left = 0
+    for image in images:
+        sheet.paste(image, (left, 0))
+        left += image.width
+    out = io.BytesIO()
+    sheet.save(out, "JPEG", quality=82)
+    return [*small[: most - 1], out.getvalue()]
+
+
 def read_text(jpeg: bytes) -> str:
     """Read the text on a screenshot with Tesseract."""
     with Image.open(io.BytesIO(jpeg)) as image:

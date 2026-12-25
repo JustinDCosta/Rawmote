@@ -70,7 +70,7 @@ class Store:
         if path != ":memory:":
             path = Path(path)
             path.parent.mkdir(parents=True, exist_ok=True)
-            # The file holds the plug's key and the bridge's key: owner only.
+            # The file holds the keys of the plugs and of the model services: owner only.
             os.close(os.open(path, os.O_CREAT | os.O_RDWR, 0o600))
         self._db = sqlite3.connect(path, check_same_thread=False, isolation_level=None)
         self._db.row_factory = sqlite3.Row

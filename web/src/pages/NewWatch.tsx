@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { post } from '../api'
-import type { Bridge, Computer, Plug } from '../types'
+import type { Computer, Plug } from '../types'
 import { Button, Group, Row, Segments, Sheet, Switch } from '../ui'
 
 const LAST = 'rawmote.watch'
@@ -23,7 +23,7 @@ function lastPlan(): Plan {
   }
 }
 
-export function NewWatch({ computer, plug, bridge, onGone }: { computer: Computer; plug?: Plug; bridge: Bridge; onGone: () => void }) {
+export function NewWatch({ computer, plug, hasModel, onGone }: { computer: Computer; plug?: Plug; hasModel: boolean; onGone: () => void }) {
   const canSleep = computer.power?.sleep !== 'none'
   const [plan, setPlan] = useState(() => (canSleep ? lastPlan() : { ...lastPlan(), thenDo: 'shutdown' as const }))
   const change = (part: Partial<Plan>) => setPlan({ ...plan, ...part })
@@ -33,13 +33,13 @@ export function NewWatch({ computer, plug, bridge, onGone }: { computer: Compute
     localStorage.setItem(LAST, JSON.stringify(plan))
   }
 
-  if (!bridge.hasKey)
+  if (!hasModel)
     return (
       <Sheet title={TITLE} onGone={onGone}>
         {() => (
           <>
             <p>Rawmote shows the screen of {computer.name} to a model, which decides whether the job is done. Choose one first.</p>
-            <a className="button main" href="#/settings/bridge">Choose a Model</a>
+            <a className="button main" href="#/settings/reading/new">Choose a Model</a>
           </>
         )}
       </Sheet>

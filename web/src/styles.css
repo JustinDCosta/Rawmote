@@ -201,6 +201,10 @@ time {
   margin: -1.25rem 0.25rem -0.75rem;
 }
 
+.page > p {
+  padding: 0 0.25rem;
+}
+
 /* The bar stays in place. Whatever scrolls under it fades into the ground. */
 .bar {
   position: sticky;

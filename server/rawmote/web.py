@@ -13,9 +13,9 @@ from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 
 from .auth import AuthError
-from .bridge import BridgeError
 from .computers import NotConnected, Refused
 from .plugs import PlugError
+from .services import KINDS, ServiceError
 from .smartlife import SmartLifeError
 
 if TYPE_CHECKING:
@@ -58,10 +58,16 @@ class ComputerChanges(BaseModel):
     cutPlug: bool | None = None
 
 
-class BridgeChanges(BaseModel):
-    url: str | None = Field(default=None, max_length=300)
+class NewService(BaseModel):
+    kind: Literal[tuple(KINDS)]
+    key: str = Field(default="", max_length=300)
+    url: str = Field(default="", max_length=300)
+
+
+class ServiceChanges(BaseModel):
     key: str | None = Field(default=None, max_length=300)
-    model: str | None = Field(default=None, max_length=100)
+    url: str | None = Field(default=None, max_length=300)
+    model: str | None = Field(default=None, max_length=200)
 
 
 class NewPlug(BaseModel):
@@ -86,7 +92,7 @@ class Subscription(BaseModel):
 def build(rawmote: Rawmote) -> FastAPI:
     app = FastAPI(title="Rawmote", docs_url=None, redoc_url=None, openapi_url=None)
     auth, computers, plugs, power = rawmote.auth, rawmote.computers, rawmote.plugs, rawmote.power
-    watches, bridge, push, store, live = rawmote.watches, rawmote.bridge, rawmote.push, rawmote.store, rawmote.live
+    watches, services, push, store, live = rawmote.watches, rawmote.services, rawmote.push, rawmote.store, rawmote.live
 
     def bearer(authorization: str = Header("")) -> str:
         return authorization.removeprefix("Bearer ")
@@ -106,7 +112,7 @@ def build(rawmote: Rawmote) -> FastAPI:
 
         return handler
 
-    for kind, status in {AuthError: 403, Refused: 409, PlugError: 502, BridgeError: 502, SmartLifeError: 502}.items():
+    for kind, status in {AuthError: 403, Refused: 409, PlugError: 502, ServiceError: 502, SmartLifeError: 502}.items():
         app.add_exception_handler(kind, explain(status))
 
     @app.exception_handler(NotConnected)
@@ -293,8 +299,8 @@ def build(rawmote: Rawmote) -> FastAPI:
     @app.post("/api/computers/{computer_id}/watch", dependencies=signed_in)
     async def begin_watch(computer_id: str, body: NewWatch) -> dict[str, str]:
         computers.link(computer_id)
-        if not bridge.ready:
-            raise BridgeError("Connect OmniBridge in the settings first.")
+        if not services.ready:
+            raise ServiceError("Choose a model in the settings first, under Screen Reading.")
         cut_plug = body.cutPlug and bool(computers.get(computer_id)["plug_id"])
         return {"id": await watches.begin(computer_id, body.goal, body.everyMinutes, body.thenDo, cut_plug)}
 
@@ -346,23 +352,39 @@ def build(rawmote: Rawmote) -> FastAPI:
     async def smart_life_devices() -> dict[str, Any]:
         return {"devices": await rawmote.smart_life.devices()}
 
-    # Settings ------------------------------------------------------------------------------
+    # Model services --------------------------------------------------------------------------
 
-    @app.patch("/api/bridge", dependencies=signed_in)
-    async def change_bridge(body: BridgeChanges) -> dict[str, Any]:
-        before = bridge.config
-        changes = {k: v.strip() for k, v in body.model_dump(exclude_unset=True).items() if v}
-        bridge.configure(**changes)
-        try:
-            models = await bridge.models()
-        except BridgeError:
-            store.put("bridge", before)
-            raise
-        model = bridge.config["model"]
-        bridge.configure(models=models, model=model if model in models else (models or [model])[0])
-        await bridge.check_pictures()
+    @app.get("/api/services/offers", dependencies=signed_in)
+    async def service_offers() -> list[dict[str, Any]]:
+        return services.offers()
+
+    @app.post("/api/services", dependencies=signed_in)
+    async def add_service(body: NewService) -> dict[str, Any]:
+        service_id = await services.add(body.kind, body.key, body.url)
         live.changed()
-        return bridge.view()
+        return services.details(service_id)
+
+    @app.get("/api/services/{service_id}", dependencies=signed_in)
+    async def service(service_id: str) -> dict[str, Any]:
+        return services.details(service_id)
+
+    @app.patch("/api/services/{service_id}", dependencies=signed_in)
+    async def change_service(service_id: str, body: ServiceChanges) -> dict[str, Any]:
+        await services.change(service_id, **body.model_dump())
+        live.changed()
+        return services.details(service_id)
+
+    @app.post("/api/services/{service_id}/first", dependencies=signed_in)
+    async def put_service_first(service_id: str) -> None:
+        services.put_first(service_id)
+        live.changed()
+
+    @app.delete("/api/services/{service_id}", dependencies=signed_in)
+    async def remove_service(service_id: str) -> None:
+        services.remove(service_id)
+        live.changed()
+
+    # Notifications ----------------------------------------------------------------------------
 
     @app.get("/api/notifications", dependencies=signed_in)
     async def notification_key() -> dict[str, str]:

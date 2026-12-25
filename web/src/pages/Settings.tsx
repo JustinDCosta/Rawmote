@@ -7,7 +7,7 @@ import { reading } from './Remote'
 
 const SHORT: Record<Computer['state'], string> = { on: 'On', locked: 'Locked', signin: 'Signed out', asleep: 'Asleep', off: 'Off', lost: 'Not connected' }
 
-export function Settings({ state: { computers, plugs, bridge, version } }: { state: Snapshot }) {
+export function Settings({ state: { computers, plugs, services, version } }: { state: Snapshot }) {
   const { theme } = useLook()
   return (
     <Page title="Settings">
@@ -22,7 +22,7 @@ export function Settings({ state: { computers, plugs, bridge, version } }: { sta
         <Row kind="action" title="Add Plug" to="#/settings/plug" />
       </Group>
       <Group>
-        <Row icon="eye" colour="#5e5ce6" title="Screen Reading" value={bridge.hasKey ? bridge.model : 'Not set up'} to="#/settings/bridge" />
+        <Row icon="eye" colour="#5e5ce6" title="Screen Reading" value={services[0]?.name ?? 'Not set up'} to="#/settings/reading" />
         <Row icon="phone" colour="#0a84ff" title="Phones" to="#/settings/phones" />
       </Group>
       <Group title="This Phone">
