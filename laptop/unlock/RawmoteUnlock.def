@@ -1,0 +1,4 @@
+LIBRARY RawmoteUnlock
+EXPORTS
+    DllGetClassObject PRIVATE
+    DllCanUnloadNow   PRIVATE
