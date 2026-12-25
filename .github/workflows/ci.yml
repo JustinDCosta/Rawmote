@@ -21,6 +21,7 @@ jobs:
         working-directory: server
     steps:
       - uses: actions/checkout@v7
+      - run: apt-get update && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-fra
       - run: pip install --require-hashes -r requirements.txt
       - run: pip install -e ".[dev]"
       - run: ruff check .
