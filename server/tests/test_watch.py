@@ -305,3 +305,21 @@ async def test_a_computer_that_comes_straight_back_is_reported(rawmote, computer
         "body": "It came straight back on, so the plug stays on.",
         "tag": watch_id,
     }
+
+
+async def test_a_second_look_without_an_answer_is_taken_again(rawmote, computer, judge):
+    judge(FINISHED, ServiceError("OmniBridge took too long."), FINISHED)
+    await computer.connect()
+    watch_id = await begin(rawmote, computer)
+    await eventually(lambda: rawmote.watches.get(watch_id)["ended_at"])
+    assert checks(rawmote) == ["finished", "no_answer", "finished"]
+    assert computer.was_asked("sleep")
+
+
+async def test_but_never_forever(rawmote, computer, judge):
+    judge(FINISHED, *[ServiceError("OmniBridge took too long.")] * rawmote.watches.SECOND_LOOK_TRIES, WORKING)
+    await computer.connect()
+    watch_id = await begin(rawmote, computer)
+    await eventually(lambda: checks(rawmote) == ["finished"] + ["no_answer"] * rawmote.watches.SECOND_LOOK_TRIES)
+    await eventually(lambda: rawmote.watches.get(watch_id)["status"] == "watching")
+    assert not computer.was_asked("countdown")

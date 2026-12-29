@@ -31,6 +31,7 @@ SHOTS_KEPT = 4
 
 class Watches:
     SECOND_LOOK = 60  # one glance can be wrong, and a wrong one loses work
+    SECOND_LOOK_TRIES = 3
     GRACE = 120
     GONE_LIMIT = 3
     CONNECTING = 30  # after a restart, until the computers are there again
@@ -153,9 +154,13 @@ class Watches:
             await self._until(watch_id, watch["next_check_at"])
             verdict = await self._look(watch)
             if verdict.status == "finished":
-                self._set(watch_id, status="second_look", next_check_at=time.time() + self.SECOND_LOOK)
-                await self._until(watch_id, time.time() + self.SECOND_LOOK)
-                verdict = await self._look(watch)
+                # A model that does not answer has not said it is still going, so that look is taken again.
+                for _ in range(self.SECOND_LOOK_TRIES):
+                    self._set(watch_id, status="second_look", next_check_at=time.time() + self.SECOND_LOOK)
+                    await self._until(watch_id, time.time() + self.SECOND_LOOK)
+                    verdict = await self._look(watch)
+                    if verdict.status != "no_answer":
+                        break
                 if verdict.status == "finished":
                     await self._leave(watch, verdict)
                     return

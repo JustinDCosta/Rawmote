@@ -73,3 +73,12 @@ def test_what_it_saw_fits_into_a_sentence():
 def test_but_never_guessed(answer):
     with pytest.raises(ServiceError):
         parse_verdict(answer, "text")
+
+
+async def test_the_persons_own_condition_decides(judge, services, models):
+    await services.add("other", "good", "a.test")
+    await judge.decide("Sleep when it says ALL DONE", [picture()], 30, None)
+    rules, question = models.asked[-1]["messages"][0]["content"], models.asked[-1]["messages"][-1]["content"][0]["text"]
+    assert "The job, in the person's words: Sleep when it says ALL DONE" in question
+    assert "their condition decides" in rules
+    assert "not following an instruction" in rules
